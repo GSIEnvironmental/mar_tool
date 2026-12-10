@@ -271,7 +271,6 @@ def create_mar_purpose_section():
             dbc.CardBody(
                 [
                     create_starting_information_help_modal(),
-                    html.H6("Project Setup", className="fw-bold mb-2"),
                     html.Label("Project Name", className="fw-bold small mb-1"),
                     dbc.Input(
                         id="project-name-input",
@@ -311,7 +310,7 @@ def create_mar_purpose_section():
                         id="mar-purpose-checklist",
                         options=[
                             {
-                                "label": "Secure Water Supply",
+                                "label": "Augment Water Supply",
                                 "value": "secure_water_supply",
                             },
                             {
@@ -335,7 +334,7 @@ def create_mar_purpose_section():
                                 "value": "reduce_subsidence",
                             },
                             {
-                                "label": "Protect Riparian Ecosystems/Maintain Minimum Streamflow",
+                                "label": "Protect Groundwater Dependent Ecosystems",
                                 "value": "protect_riparian_ecosystems",
                             },
                         ],
@@ -359,7 +358,7 @@ def create_mar_purpose_section():
                     ),
                     html.Label("Land Area Available for Recharge (acres)", className="fw-bold small mb-1"),
                     html.Small(
-                        "Total land surface area available for the MAR recharge site",
+                        "Total land surface available for the MAR recharge site in acres",
                         className="text-muted d-block mb-1",
                     ),
                     dbc.Input(
@@ -374,13 +373,14 @@ def create_mar_purpose_section():
                     ),
                     html.Label("Land Use", className="fw-bold small mb-1"),
                     html.P(
-                        "Primary land use type for the MAR recharge site",
+                        "Primary land use of the MAR recharge site",
                         className="text-muted small mb-2",
                     ),
                     dcc.Dropdown(
                         id="land-use-dropdown",
                         options=LAND_USE_OPTIONS,
                         value=land_use,
+                        searchable=False,
                         style={"margin-top": "4px", "margin-bottom": "8px"},
                     ),
                     html.Label("Ground Surface Slope (%)", className="fw-bold small mb-1"),
@@ -465,6 +465,7 @@ def create_location_map_section():
                         value=basemap,
                         clearable=False,
                         className="mb-2",
+                        searchable=False,
                         style={"maxWidth": "320px"},
                     ),
                     dbc.Tooltip(
