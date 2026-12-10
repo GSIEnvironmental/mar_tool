@@ -200,7 +200,7 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
         "Moderate Study Cost": 3,
     }
     df["Sort_Order"] = df["Cost Scale"].apply(lambda x: cost_order.get(x, 10))
-    df = df.sort_values(by=["Sort_Order", "Question"]).drop(columns=["Sort_Order"])
+    df = df.sort_values(by=["Question", "Sort_Order"]).drop(columns=["Sort_Order"])
 
     children = []
     if recovered_water_note:
@@ -324,14 +324,6 @@ def setup_environmental_impact_callbacks(app):
                         "border": "1px solid #ced4da",
                     },
                 ),
-                html.Ul(
-                    [
-                        html.Li("Green: all No and turbidity <5 NTU"),
-                        html.Li("Yellow: Yes on question 1, 3, or 5 (or Unknown / elevated turbidity)"),
-                        html.Li("Red: Yes on question 4"),
-                    ],
-                    className="small text-muted mt-2 mb-0 ps-3",
-                ),
             ],
         )
 
@@ -413,14 +405,6 @@ def setup_environmental_impact_callbacks(app):
         # 5. Generate Cost Details Output (with two sections)
         cost_details_html = []
         q4_or_q5_yes = answers.get("aquifer_anthropogenic") == WQ_YES or answers.get("aquifer_natural") == WQ_YES
-        recovered_water_note = html.Div(
-            [
-                html.Strong("Note: "),
-                "For Questions 4 and/or 5 answered Yes, the treatment cost estimates "
-                "below are for pumped (recovered) water, not for the recharge water.",
-            ],
-            className="alert alert-info mb-3 py-2 small",
-        )
 
         # Section 1: Water Treatment Costs
         water_treatment_details = cost_details.get("water_treatment", [])
@@ -435,8 +419,6 @@ def setup_environmental_impact_callbacks(app):
                         className="font-weight-bold mt-3 mb-2 text-primary",
                     ),
                 )
-                if q4_or_q5_yes:
-                    cost_details_html.append(recovered_water_note)
                 cost_details_html.append(
                     html.P(
                         f"Total Water Treatment Cost: {_format_usd_per_ft3(water_treatment_cost_per_ft3)}",
