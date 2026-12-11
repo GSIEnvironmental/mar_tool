@@ -816,7 +816,6 @@ def create_water_quality_content():
                     ),
                 ],
             ),
-                _build_treatment_cost_guidance_card(),
                 *question_tooltips,
                 dbc.Tooltip(
                     "Green: all No and turbidity <5 NTU. Yellow: Yes on Q1 or Q3 "

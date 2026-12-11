@@ -176,7 +176,7 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
         for tech, cost in treatments:
             df_data.append(
                 {
-                    "Question": risk,
+                    "Treatment Target": risk,
                     "Treatment Technology": tech,
                     "Potential Cost Impact": cost,
                 },
@@ -235,21 +235,8 @@ def setup_environmental_impact_callbacks(app):
     """Set up callbacks for the Environmental Impact tab."""
 
     @app.callback(
-        Output("treatment-cost-guidance-collapse", "is_open"),
-        Input("view-treatment-cost-guidance-check", "value"),
-        prevent_initial_call=True,
-    )
-    def toggle_treatment_cost_guidance(view_costs):
-        """Show or hide Treatment Cost Estimates when the view checkbox changes."""
-        checked = bool(view_costs)
-        dash_storage.set_data("view_treatment_cost_guidance", checked)
-        return checked
-
-    @app.callback(
         [
             Output("env-wq-color-scale", "children"),
-            Output("env-cost-gauge", "figure"),
-            Output("env-cost-details-output", "children"),
             Output("env-treatment-summary-output", "children"),
             Output("env-recommendations-list", "children"),
         ],
@@ -555,8 +542,6 @@ def setup_environmental_impact_callbacks(app):
 
         return (
             color_scale_children,
-            cost_gauge_fig,
-            cost_details_html,
             treatment_summary_table,
             recommendations_list,
         )

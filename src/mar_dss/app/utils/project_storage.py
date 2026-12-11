@@ -142,7 +142,6 @@ def build_project_storage_defaults() -> dict[str, Any]:
         ],
         "view_runoff_calculator": False,
         "view_recharge_mound_outputs": False,
-        "view_treatment_cost_guidance": False,
         "view_feasibility_details": False,
         "physical_parameters": [],
         "chemical_parameters": [],
