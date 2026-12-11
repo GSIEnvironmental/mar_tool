@@ -1137,7 +1137,7 @@ def setup_hydro_callbacks(app):
                 return data
             new_layer = {
                 "layer": "Sand",
-                "thickness": 60.0,
+                "thickness": "",
                 **soil_property_defaults("Sand"),
                 "selected": False,
                 "recharge_target": False,

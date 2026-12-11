@@ -41,7 +41,7 @@ SOIL_PROPERTIES = {
     "Silt": {"conductivity": 0.01, "storage": 0.0001, "yield": 0.10},
     "Loam": {"conductivity": 0.001, "storage": 0.0001, "yield": 0.05},
     "Clay": {"conductivity": 0.0001, "storage": 0.0001, "yield": 0.01},
-    "Other": {"conductivity": 0.063, "storage": 0.0001, "yield": 0.14},
+    "Other": {"conductivity": "", "storage": "", "yield": ""},
 }
 
 
@@ -88,21 +88,21 @@ def default_stratigraphy_layers():
     return [
         {
             "layer": "Sand",
-            "thickness": 60.0,
+            "thickness": "",
             **sand,
             "selected": False,
             "recharge_target": True,
         },
         {
             "layer": "Silt",
-            "thickness": 60.0,
+            "thickness": "",
             **silt,
             "selected": False,
             "recharge_target": False,
         },
         {
             "layer": "Gravel",
-            "thickness": 60.0,
+            "thickness": "",
             **gravel,
             "selected": False,
             "recharge_target": False,
