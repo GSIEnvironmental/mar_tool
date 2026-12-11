@@ -734,7 +734,7 @@ def create_water_source_location_map_card(water_source=None):
         )
 
     _, _, _, _, basemap = get_overview_map_figure_params()
-    header_text = get_overview_map_header_text()
+    header_text = "Water Source"
     return dbc.Card(
         [
             dbc.CardHeader(
@@ -765,7 +765,7 @@ def create_water_source_location_map_card(water_source=None):
                             dbc.Col(
                                 [
                                     html.Label(
-                                        "Water Source",
+                                        "Select the source of the water to be recharged",
                                         className="fw-bold small mb-1 text-primary",
                                     ),
                                     dcc.Dropdown(
@@ -774,6 +774,7 @@ def create_water_source_location_map_card(water_source=None):
                                         value=water_source,
                                         placeholder="Select water source...",
                                         className="mb-0",
+                                        searchable=False,
                                     ),
                                 ],
                                 xs=12,
@@ -881,6 +882,7 @@ def create_water_source_location_map_card(water_source=None):
                                                 value=basemap,
                                                 clearable=False,
                                                 className="mb-0",
+                                                searchable=False,
                                                 style={
                                                     "width": "220px",
                                                     "minWidth": "180px",
@@ -1063,7 +1065,10 @@ def _create_optional_runoff_calculations_card():
         [
             dbc.Checkbox(
                 id="view-runoff-calculator-check",
-                label=html.Strong("View Runoff Calculator (only if runoff calculator is to be used)"),
+                label=html.Strong(
+                    "Runoff Calculator (Optional)", 
+                    style={"color": "#212529"},
+                ),
                 value=view_runoff,
                 className="mb-2 collapse-toggle-check label-dark-grey",
             ),
@@ -1166,19 +1171,19 @@ def create_volume_estimates_help_modal():
     """Help modal for Flow Estimates inputs and decision use."""
     help_items = [
         (
-            "Monthly Average Flow (ft³/month)",
-            "Enter the flow of water potentially available for MAR in each calendar "
+            "Monthly Average Volume (ft³/month)",
+            "Enter the volume of water potentially available for MAR in each calendar "
             "month. Values are averages (not a single storm). The sum of "
             "all twelve months approximates annual supply. Edit a cell and click away or "
             "Tab to save; no Enter key is required.",
         ),
         (
-            "Monthly Flow Chart",
-            "Visual summary of the table: monthly bars and cumulative annual flow. "
+            "Monthly Volume Chart",
+            "Visual summary of the table: monthly bars and cumulative annual volume. "
             "Updates automatically when table values change.",
         ),
         (
-            "Runoff calculator (optional)",
+            "Runoff Calculator (Optional)",
             [
                 "Runoff calculator in the following section can be used to estimate "
                 "available surface water. If you decide to use runoff calculator values "
@@ -1188,8 +1193,8 @@ def create_volume_estimates_help_modal():
             ],
         ),
         (
-            "Use in MAR-Tool decisions",
-            "Monthly flows become source water flow in the integrated feasibility "
+            "Use in MAR-Tool Decisions",
+            "Monthly volumes become source water volumes in the integrated feasibility "
             "analysis. They drive spread-area sizing, injection and dry-well counts, "
             "annual recharge comparisons, and water-balance checks against aquifer "
             "storage and operational limits on the Analysis tab.",
@@ -1274,7 +1279,7 @@ def create_water_source_info_tab():
                                     html.Div(
                                         [
                                             html.Span(
-                                                "Flow Estimates",
+                                                "Source Water Volume Estimates",
                                                 className="fw-bold",
                                             ),
                                             html.Button(
@@ -1293,7 +1298,9 @@ def create_water_source_info_tab():
                                     [
                                         create_volume_estimates_help_modal(),
                                         html.P(
-                                            "Total monthly flow potentially available for MAR",
+                                            "Total volume potentially available for MAR. If the water source is runoff, "
+                                            "the Runoff Calculator in the following section can be used to estimate potentially "
+                                            "available source water volumes.",
                                             className="text-muted fs-6 mb-1",
                                         ),
                                         html.P(
@@ -1312,7 +1319,7 @@ def create_water_source_info_tab():
                                                 dbc.Col(
                                                     [
                                                         html.Label(
-                                                            "Monthly Average Flow (ft³/month)",
+                                                            "Monthly Average Volume (ft³/month)",
                                                             className="fw-bold mb-2",
                                                         ),
                                                         dbc.Checkbox(
@@ -1336,7 +1343,7 @@ def create_water_source_info_tab():
                                                 dbc.Col(
                                                     [
                                                         html.Label(
-                                                            "Monthly Flow Chart",
+                                                            "Monthly Volume Chart",
                                                             className="fw-bold mb-2",
                                                         ),
                                                         dcc.Graph(
@@ -1355,7 +1362,7 @@ def create_water_source_info_tab():
                                             placement="top",
                                         ),
                                         dbc.Tooltip(
-                                            "Monthly flow bars and cumulative annual flow trend",
+                                            "Monthly volume bars and cumulative annual volume trend",
                                             target="monthly-flow-chart",
                                             placement="top",
                                         ),
