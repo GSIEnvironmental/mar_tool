@@ -440,7 +440,7 @@ def _add_confined_theis_contour_to_figure(
             z=zp,
             colorscale="Jet",
             name="Mound + 2% regional gradient",
-            colorbar={"title": "Mound + gradient (ft)"},
+            colorbar={"title": "Water Level (ft)"},
             opacity=0.82,
             contours={"showlines": True, "coloring": "fill"},
             hovertemplate=(
@@ -2001,7 +2001,7 @@ def setup_hydro_callbacks(app):
                                 z=Zi,
                                 colorscale="Jet",
                                 name="Unconfined mound + 2% regional gradient",
-                                colorbar={"title": "Mound + gradient (ft)"},
+                                colorbar={"title": "Water Level (ft)"},
                                 opacity=0.82,
                                 contours={"showlines": True, "coloring": "fill"},
                                 hovertemplate=(
