@@ -178,7 +178,7 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
                 {
                     "Question": risk,
                     "Treatment Technology": tech,
-                    "Cost Scale": cost,
+                    "Potential Cost Impact": cost,
                 },
             )
 

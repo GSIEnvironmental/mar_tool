@@ -157,7 +157,7 @@ DECISION_LOGIC = {
             "score": 0,
             "color": "secondary",
             "treatment_key": "Q3_NA",
-            "rec": "Collect information about potential contamination in the vadose zone",
+            "rec": "Evaluate vadose/unsaturated zone contamination before final suitability assessment.",
         },
         WQ_NO: {
             "score": 0,
@@ -171,13 +171,11 @@ DECISION_LOGIC = {
             "treatment_key": "Q3_YES",
             "rec": (
                 "If the vadose/unsaturated zone is impacted by contaminants, "
-                "vadose remediation (or avoiding the pathway) applies only when "
-                "surface recharge is chosen or the target aquifer is the "
-                "unsaturated zone. Injection wells can bypass the vadose and may "
-                "not require vadose treatment; for confined aquifers injection is "
-                "typically the only option, so the vadose is not a consideration. "
-                "For surface recharge, consider bypassing the vadose (e.g., "
-                "injection), a new recharge location, or vadose remediation."
+                "consider recharge methods that bypass the vadose zone (e.g., injection wells), "
+                "a new recharge location, or vadose/unsaturated zone remediation. MAR may still "
+                "be possible based on site-specific conditions and overall objectives, but "
+                "additional considerations and potential costs may be necessary and are beyond "
+                "the scope of this tool."
             ),
         },
     },
@@ -199,10 +197,11 @@ DECISION_LOGIC = {
             "color": "danger",
             "treatment_key": "Q4_YES",
             "rec": (
-                "If the target aquifer is impacted by anthropogenic contaminants, "
-                "recharge should not be implemented at this location; consider a new "
-                "recharge location. Any associated treatment cost estimates are for "
-                "pumped (recovered) water, not for the recharge water."
+                "If the target aquifer is impacted by contaminants, consider "
+                "a new recharge location. MAR may still be possible based on "
+                "site-specific conditions and overall objectives, but "
+                "additional considerations and potential costs may be necessary and are "
+                "beyond the scope of this tool."
             ),
         },
     },
@@ -211,18 +210,15 @@ DECISION_LOGIC = {
 # Simple traffic colors for the Water Quality screening indicator.
 WQ_COLOR_GREEN = "green"
 WQ_COLOR_YELLOW = "yellow"
-WQ_COLOR_RED = "red"
 
 WQ_COLOR_LABELS = {
-    WQ_COLOR_GREEN: "Green — suitable",
-    WQ_COLOR_YELLOW: "Yellow — caution",
-    WQ_COLOR_RED: "Red — not suitable",
+    WQ_COLOR_GREEN: "Acceptable",
+    WQ_COLOR_YELLOW: "Warning",
 }
 
 WQ_COLOR_HEX = {
     WQ_COLOR_GREEN: "#28a745",
     WQ_COLOR_YELLOW: "#ffc107",
-    WQ_COLOR_RED: "#dc3545",
 }
 
 
@@ -231,8 +227,7 @@ def classify_wq_color(answers: dict) -> str:
     Classify Water Quality screening answers as green / yellow / red.
 
     Rules (most severe wins):
-    - Red if question 4 is Yes (target aquifer anthropogenic contaminants).
-    - Yellow if question 1 or 3 is Yes.
+    - Yellow if question 1 or 3 or 4 is Yes.
     - Green if questions 1, 3, and 4 are all No and turbidity is <5 NTU.
     - Otherwise yellow (Unknown answers or elevated turbidity without a red trigger).
     """
@@ -241,7 +236,7 @@ def classify_wq_color(answers: dict) -> str:
     q3 = answers.get("vadose_impacted", WQ_UNKNOWN)
     q4 = answers.get("aquifer_anthropogenic", WQ_UNKNOWN)
     if q4 == WQ_YES:
-        return WQ_COLOR_RED
+        return WQ_COLOR_YELLOW
 
     yes_no_keys = (q1, q3, q4)
     if any(v == WQ_YES for v in yes_no_keys):
@@ -799,21 +794,21 @@ def create_water_quality_content():
                                 className="mb-3",
                             ),
                             html.H6(
-                                "Potential Treatment Options",
+                                "Recommendations",
                                 className="mt-2 mb-2 text-info",
                                 style={"fontSize": "0.95rem"},
-                            ),
-                            html.Div(id="env-treatment-summary-output", className="mb-2"),
-                            html.H6(
-                                "Recommendations",
-                                className="mt-2 mb-1 text-secondary small",
-                                style={"fontSize": "0.85rem"},
                             ),
                             html.Ul(
                                 id="env-recommendations-list",
                                 className="list-group small",
                                 style={"fontSize": "0.8rem"},
                             ),
+                            html.H6(
+                                "Potential Treatment Options",
+                                className="mt-2 mb-2 text-info",
+                                style={"fontSize": "0.95rem"},
+                            ),
+                            html.Div(id="env-treatment-summary-output", className="mb-2"),
                         ],
                         width=12,
                         lg=6,
