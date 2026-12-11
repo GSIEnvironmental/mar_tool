@@ -447,6 +447,7 @@ def create_location_map(
     map_style=None,
     uirevision="mar-overview-location-map",
     fill_container=False,
+    include_source_recharge=False,
 ):
     """Create a map centered on specified location with default Sacramento."""
     style = _normalize_map_style(map_style)
@@ -462,6 +463,30 @@ def create_location_map(
             name=location_name,
         ),
     )
+    if include_source_recharge:
+        slat, slon, rlat, rlon = ensure_water_source_site_coordinates()
+        fig.add_trace(
+            _SCATTER_MAP_TRACE(
+                lat=[slat],
+                lon=[slon],
+                mode="markers",
+                marker={"size": 18, "color": "#fd7e14", "symbol": "circle"},
+                text=["Source Site"],
+                textposition="top center",
+                name="Source Site",
+            ),
+        )
+        fig.add_trace(
+            _SCATTER_MAP_TRACE(
+                lat=[rlat],
+                lon=[rlon],
+                mode="markers",
+                marker={"size": 18, "color": "#0d6efd", "symbol": "circle"},
+                text=["Recharge Site"],
+                textposition="top center",
+                name="Recharge Site",
+            ),
+        )
     map_layout = _mapbox_dict_for_style(style, lat, lon, zoom)
     layout = {
         _MAP_LAYOUT_KEY: map_layout,
@@ -1263,7 +1288,47 @@ def create_water_source_info_tab():
         dbc.Row(
             [
                 dbc.Col(
-                    [create_water_source_location_map_card(water_source)],
+                    [
+                        dbc.Card(
+                            [
+                                dbc.CardHeader(
+                                    html.Div(
+                                        [
+                                            html.Span("Water Source Configuration", className="fw-bold"),
+                                            html.Button(
+                                                "?",
+                                                id="water-source-config-help-btn",
+                                                type="button",
+                                                className="mar-help-btn",
+                                                title="Help: explain water source configuration",
+                                            ),
+                                        ],
+                                        className="d-flex align-items-center justify-content-between w-100",
+                                    ),
+                                    className="bg-primary text-white py-2",
+                                ),
+                                dbc.CardBody(
+                                    [
+                                        create_water_source_configuration_help_modal(),
+                                        html.Label(
+                                            "Select the source of the water to be recharged",
+                                            className="fw-bold small mb-1 text-primary",
+                                        ),
+                                        dcc.Dropdown(
+                                            id="water-source-dropdown",
+                                            options=WATER_SOURCE_OPTIONS,
+                                            value=water_source,
+                                            placeholder="Select water source...",
+                                            className="mb-0",
+                                            searchable=False,
+                                        ),
+                                    ],
+                                    className="p-3",
+                                ),
+                            ],
+                            className="mb-0",
+                        ),
+                    ],
                     width=12,
                 ),
             ],
