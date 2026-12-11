@@ -391,7 +391,6 @@ def calculate_environmental_feasibility():
             "wq_source_turbidity",
             "wq_vadose_impacted",
             "wq_aquifer_anthropogenic",
-            "wq_aquifer_natural",
         ]
         answers = {
             logic_key: dash_storage.get_data(storage_key) or "Unknown"

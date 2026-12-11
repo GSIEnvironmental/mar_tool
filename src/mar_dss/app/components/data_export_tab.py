@@ -1,4 +1,4 @@
-"""
+﻿"""
 Generate Report tab content for MAR DSS dashboard (Analysis sub-tab).
 """
 
@@ -39,7 +39,7 @@ def create_data_export_content():
                                         "Feasibility Analysis Justification — decision interpretation "
                                         "for each option (status, warnings, mitigations, constraints)",
                                     ),
-                                    html.Li("Water Source — project map, site coordinates, and monthly flow estimates"),
+                                    html.Li("Water Source — project map, site coordinates, and monthly volume estimates"),
                                     html.Li(
                                         "Hydrogeology — aquifer type, stratigraphy layers, and groundwater elevations",
                                     ),

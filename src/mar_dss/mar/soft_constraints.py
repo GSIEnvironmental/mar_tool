@@ -383,8 +383,6 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
     source_turbidity = data_storage.get_data("wq_source_turbidity") or WQ_UNKNOWN
     vadose_impacted = data_storage.get_data("wq_vadose_impacted") or WQ_UNKNOWN
     aquifer_anthropogenic = data_storage.get_data("wq_aquifer_anthropogenic") or WQ_UNKNOWN
-    aquifer_natural = data_storage.get_data("wq_aquifer_natural") or WQ_UNKNOWN
-
     # if land_use in ["Urban Residential", "Urban Nonresidential"]:
     #     if water_source in ["Urban Stormwater Runoff"]:
     #         environmental_assessment_response = 1
@@ -519,37 +517,6 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
             "penalty": aquifer_anthro_penalty,
             "type": "environmental",
             "hard": True if "Target Aquifer Anthropogenic Contaminants" in hardened_constraints else False,
-        },
-    )
-
-    # ==================================================================
-    # 5. Target Aquifer Naturally Occurring Contaminants
-    # ==================================================================
-    aquifer_natural_response = 0
-    aquifer_natural_penalty = []
-    if aquifer_natural == WQ_YES:
-        aquifer_natural_response = 2
-        aquifer_natural_penalty.append(
-            "Warning + Cost: Target aquifer is impacted by naturally occurring contaminants — "
-            "MAR may still be possible based on site-specific conditions and overall objectives, but "
-            "additional considerations and potential costs may be necessary and are beyond the scope of this tool.",
-        )
-    elif aquifer_natural == WQ_UNKNOWN:
-        aquifer_natural_penalty.append(
-            _water_quality_data_gap_penalty("Target aquifer naturally occurring contaminants"),
-        )
-
-    aquifer_natural_response, aquifer_natural_penalty = _finalize_water_quality_group_response(
-        aquifer_natural_response,
-        aquifer_natural_penalty,
-    )
-    constraints.append(
-        {
-            "name": "Target Aquifer Naturally Occurring Contaminants",
-            "response": aquifer_natural_response,
-            "penalty": aquifer_natural_penalty,
-            "type": "environmental",
-            "hard": True if "Target Aquifer Naturally Occurring Contaminants" in hardened_constraints else False,
         },
     )
 
