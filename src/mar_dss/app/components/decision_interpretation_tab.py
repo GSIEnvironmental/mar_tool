@@ -869,6 +869,7 @@ def create_decision_interpretation_content():
                                         value=option_names[0] if option_names else None,
                                         placeholder="Select an option…",
                                         className="di-dropdown",
+                                        searchable=False,
                                     ),
                                 ],
                                 className="di-dropdown-highlight mb-2",

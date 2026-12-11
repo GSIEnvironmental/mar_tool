@@ -105,7 +105,7 @@ def create_peak_runoff_calculations_help_modal():
                         ],
                         className="small text-muted mb-3",
                     ),
-                    html.P("Composite CN — option 1B (impervious flows over pervious)", className="fw-bold mb-1"),
+                    html.P("Composite CN — option 1B (impervious runoff over pervious)", className="fw-bold mb-1"),
                     html.Pre(
                         "CN₁ = (CN_imp × P_imp + CN_perv × (100 − P_imp)) / 100\n"
                         "CN = CN₁ − (R / 100 × P_imp × (CN₁ − CN_perv)) / 100",
@@ -208,7 +208,6 @@ def _get_runoff_calculations_data():
         {"Parameter": "Runoff/Precipitation Ratio", "Value": 0.2},
         {"Parameter": "Runoff Volume (ft3)", "Value": 10000},
     ]
-
 
 def _project_location_map_center():
     """Lat/lon/zoom from the Project Location (Overview / Water Source) map."""
@@ -629,8 +628,8 @@ def create_monthly_runoff_recharge_help_modal():
                                 [
                                     "To use these values as your MAR source water, check ",
                                     html.Strong("Use Runoff For Recharge"),
-                                    "—monthly flows copy into ",
-                                    html.Strong("Flow Estimates"),
+                                    "—monthly volumes copy into ",
+                                    html.Strong("Volume Estimates"),
                                     " (Step 3 on the Water Source tab).",
                                 ],
                             ),
@@ -721,7 +720,7 @@ def create_composite_cn_help_modal():
         (
             "Connected Impervious Area % (option 1A only)",
             "Percent of the watershed that is impervious and drains directly to the "
-            "storm system without flowing over pervious land.",
+            "storm system without runoff over pervious land.",
         ),
         (
             "Total Impervious Area % (option 1B only)",
@@ -1100,7 +1099,7 @@ def _optional_runoff_help_body():
                 html.Strong("(B) Average monthly runoff for recharge"),
                 " for workflow steps and equations. Check ",
                 html.Strong("Use Runoff For Recharge"),
-                " in section (B) to copy results into Flow Estimates. The ",
+                " in section (B) to copy results into Volume Estimates. The ",
                 html.Strong("Watershed Information"),
                 " tab (use the ",
                 html.Strong("?"),
@@ -1382,7 +1381,7 @@ def create_curve_number_tab():
                                                     {
                                                         "label": (
                                                             "1B: Pick this one if all/some of impervious area "
-                                                            "flow spreads over pervious areas before entering "
+                                                            "runoff spreads over pervious areas before entering "
                                                             "the drainage system."
                                                         ),
                                                         "value": "1B",

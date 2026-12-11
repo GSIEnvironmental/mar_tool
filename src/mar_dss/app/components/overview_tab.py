@@ -620,6 +620,7 @@ def create_site_description_section():
                         id="land-use-dropdown",
                         options=LAND_USE_OPTIONS,
                         value=land_use,
+                        searchable=False,
                         style={"margin-top": "10px", "margin-bottom": "15px"},
                     ),
                     html.Label("Ground Surface Slope (%)", className="fw-bold"),

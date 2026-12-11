@@ -1,4 +1,4 @@
-"""
+﻿"""
 General tab content and utilities for MAR DSS dashboard (Water Source).
 """
 
@@ -503,7 +503,7 @@ def create_location_map(
 
 
 def create_monthly_flow_chart(flow_data=None):
-    """Create a chart showing monthly flow and cumulative annual flow."""
+    """Create a chart showing monthly volume and cumulative annual volume."""
     months = [
         "Jan",
         "Feb",
@@ -528,7 +528,7 @@ def create_monthly_flow_chart(flow_data=None):
         go.Bar(
             x=months,
             y=monthly_flow,
-            name="Monthly Flow",
+            name="Monthly Volume",
             marker_color="lightblue",
             yaxis="y",
         ),
@@ -538,17 +538,17 @@ def create_monthly_flow_chart(flow_data=None):
             x=months,
             y=cumulative_flow,
             mode="lines+markers",
-            name="Cumulative Annual Flow",
+            name="Cumulative Annual Volume",
             line={"color": "red", "width": 3},
             marker={"size": 8},
             yaxis="y2",
         ),
     )
     fig.update_layout(
-        title="Monthly Flow and Cumulative Annual Flow",
+        title="Monthly Volume and Cumulative Annual Volume",
         xaxis_title="Month",
-        yaxis={"title": "Monthly Flow (ft\u00b3/month)", "side": "left"},
-        yaxis2={"title": "Cumulative Flow (ft\u00b3)", "side": "right", "overlaying": "y"},
+        yaxis={"title": "Monthly Volume (ft\u00b3/month)", "side": "left"},
+        yaxis2={"title": "Cumulative Volume (ft\u00b3)", "side": "right", "overlaying": "y"},
         height=480,
         width=800,
         margin={"l": 0, "r": 50, "t": 50, "b": 50},
@@ -573,7 +573,7 @@ FLOW_MONTHS = [
     "Dec",
 ]
 FLOW_DEFAULTS = [0.0] * 12
-FLOW_VALUE_COL = "Flow (ft³/month)"
+FLOW_VALUE_COL = "Volume (ft³/month)"
 
 
 def _normalize_monthly_flows(monthly_flows_raw):
@@ -685,7 +685,7 @@ def _get_flow_store_data():
 
 
 def create_editable_flow_table(flow_data=None):
-    """Excel-like monthly flow editor: values commit on blur (no Enter required)."""
+    """Excel-like monthly volume editor: values commit on blur (no Enter required)."""
     if flow_data:
         monthly_flows = [float(flow_data.get(month, 0) or 0) for month in FLOW_MONTHS]
     else:
@@ -695,7 +695,7 @@ def create_editable_flow_table(flow_data=None):
         html.Tr(
             [
                 html.Th("Month", className="text-center text-white py-2 px-2"),
-                html.Th("Flow (ft³/month)", className="text-center text-white py-2 px-2"),
+                html.Th("Volume (ft³/month)", className="text-center text-white py-2 px-2"),
             ],
             style={"backgroundColor": "#28a745"},
         ),
@@ -988,7 +988,7 @@ def create_water_source_location_map_card(water_source=None):
 
 
 def _create_optional_runoff_calculations_card():
-    """Card below Flow Estimates: nested Runoff Calculator and Watershed tabs."""
+    """Card below Volume Estimates: nested Runoff Calculator and Watershed tabs."""
     water_source = dash_storage.get_data("water_source") or "surface_water_sources"
     show_warning = water_source not in RUNOFF_RELEVANT_WATER_SOURCES
     view_runoff = bool(dash_storage.get_data("view_runoff_calculator"))
@@ -1158,7 +1158,7 @@ def create_water_source_configuration_help_modal():
                     html.P(
                         "Define where MAR water comes from and how it relates to the "
                         "recharge site. These settings are saved with your project and flow "
-                        "into flow estimates, runoff tools, engineering options, cost "
+                        "into volume estimates, runoff tools, engineering options, cost "
                         "analysis, and decision support.",
                         className="text-muted mb-3",
                     ),
@@ -1193,7 +1193,7 @@ def create_water_source_configuration_help_modal():
 
 
 def create_volume_estimates_help_modal():
-    """Help modal for Flow Estimates inputs and decision use."""
+    """Help modal for Volume Estimates inputs and decision use."""
     help_items = [
         (
             "Monthly Average Volume (ft³/month)",
@@ -1229,17 +1229,17 @@ def create_volume_estimates_help_modal():
     return dbc.Modal(
         [
             dbc.ModalHeader(
-                dbc.ModalTitle("Flow Estimates Help"),
+                dbc.ModalTitle("Volume Estimates Help"),
                 close_button=True,
             ),
             dbc.ModalBody(
                 [
                     html.P(
                         "Document how much water may be available for MAR each month. "
-                        "These flows are saved with your project and feed engineering "
+                        "These volumes are saved with your project and feed engineering "
                         "sizing, cost analysis, and feasibility decision rules. The "
                         "maximum monthly value also sets Engineering Design Metrics "
-                        "(design event flow = max monthly flow ÷ number of events).",
+                        "(design event volume = max monthly volume ÷ number of events).",
                         className="text-muted mb-3",
                     ),
                     html.Dl(
@@ -1352,7 +1352,7 @@ def create_water_source_info_tab():
                                                 id="volume-estimates-help-btn",
                                                 type="button",
                                                 className="mar-help-btn",
-                                                title="Help: explain flow estimates",
+                                                title="Help: explain volume estimates",
                                             ),
                                         ],
                                         className="d-flex align-items-center justify-content-between w-100",
