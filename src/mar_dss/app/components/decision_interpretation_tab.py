@@ -279,13 +279,6 @@ CONSTRAINT_HELP = {
         "triggered": ("Yes → reject all MAR options. Unknown → data-gap warning. No → acceptable."),
         "why": ("Recharging into an already unsuitable aquifer fails water-quality objectives."),
     },
-    "Target Aquifer Naturally Occurring Contaminants": {
-        "meaning": ("Water-quality soft check for natural / geogenic contaminants in the target aquifer."),
-        "triggered": (
-            "Yes → warning (site-specific cost / treatment may be needed). Unknown → data-gap warning. No → acceptable."
-        ),
-        "why": ("Natural contaminants may still allow MAR but often need extra monitoring or treatment."),
-    },
 }
 
 

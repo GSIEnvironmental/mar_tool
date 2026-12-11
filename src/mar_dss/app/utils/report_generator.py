@@ -62,7 +62,6 @@ _INPUT_SUMMARY_FIELDS = (
     ("wq_source_turbidity", "Source Water Turbidity"),
     ("wq_vadose_impacted", "Vadose / Unsaturated Zone Impacted"),
     ("wq_aquifer_anthropogenic", "Target Aquifer Anthropogenic Contaminants"),
-    ("wq_aquifer_natural", "Target Aquifer Naturally Occurring Contaminants"),
 )
 
 _MONTH_LABELS = (

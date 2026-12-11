@@ -404,7 +404,7 @@ def setup_environmental_impact_callbacks(app):
 
         # 5. Generate Cost Details Output (with two sections)
         cost_details_html = []
-        q4_or_q5_yes = answers.get("aquifer_anthropogenic") == WQ_YES or answers.get("aquifer_natural") == WQ_YES
+        q4_yes = answers.get("aquifer_anthropogenic") == WQ_YES
 
         # Section 1: Water Treatment Costs
         water_treatment_details = cost_details.get("water_treatment", [])
@@ -527,7 +527,7 @@ def setup_environmental_impact_callbacks(app):
         # 6. Generate Treatment Summary Table
         treatment_summary_table = generate_required_treatment_summary(
             required_treatments_raw,
-            recovered_water_note=q4_or_q5_yes,
+            recovered_water_note=q4_yes,
         )
 
         # 7. Format Recommendations

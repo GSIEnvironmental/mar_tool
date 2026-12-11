@@ -890,7 +890,6 @@ def setup_main_callbacks(app, dashboard_instance):
             dash_storage.set_data("wq_source_turbidity", "Unknown")
             dash_storage.set_data("wq_vadose_impacted", "Unknown")
             dash_storage.set_data("wq_aquifer_anthropogenic", "Unknown")
-            dash_storage.set_data("wq_aquifer_natural", "Unknown")
             dash_storage.set_data("vadose_zone_pollution", "None")
             # Reset hydrogeology data
             dash_storage.set_data("aq_type", "unconfined")
