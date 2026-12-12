@@ -649,7 +649,7 @@ def create_engineering_elements_content():
                                             id="conveyance-method-radio",
                                             className="eng-radio-stack",
                                         ),
-                                        _eng_question("Conveyance Distance (Source → Recharge Site)"),
+                                        _eng_question("Conveyance Distance in Miles (Source → Recharge Site)"),
                                         dbc.Input(
                                             type="number",
                                             id="conveyance-distance-miles-input",
@@ -664,6 +664,13 @@ def create_engineering_elements_content():
                                             children="—",
                                             className="eng-hint d-block mb-1",
                                         ),
+                                        html.Small(
+                                            "Auto populated with the straight-line distance "
+                                            "between the source and recharge locations "
+                                            "specified on the Water Source tab. Can be "
+                                            "overwritten.",
+                                            className="eng-hint d-block mb-1",
+                                        ),
                                         dbc.Button(
                                             "Reset from Water Source",
                                             id="conveyance-distance-reset-btn",
@@ -671,13 +678,6 @@ def create_engineering_elements_content():
                                             outline=True,
                                             size="sm",
                                             className="mb-1",
-                                        ),
-                                        html.Small(
-                                            "Auto populated with the straight-line distance "
-                                            "between the source and recharge locations "
-                                            "specified on the Water Source tab. Can be "
-                                            "overwritten.",
-                                            className="eng-hint mb-0",
                                         ),
                                     ],
                                     className="eng-section",
@@ -770,14 +770,15 @@ def create_engineering_elements_content():
                                             "Help: surface, dry wells, injection wells",
                                         ),
                                         _eng_question(
-                                            "Cost for the following recharge engineering options will be estimated",
+                                            "Select which recharge methods you would like to evaluate.",
                                         ),
                                         dbc.Checklist(
                                             options=[
                                                 {
                                                     "label": (
-                                                        "Surface Recharge Methods "
-                                                        "(e.g., Infiltration Basin, Ag MAR, Flood MAR)"
+                                                        "Surface or Shallow Subsurface Recharge Methods "
+                                                        "(e.g., Infiltration Basin, Ag MAR, Flood MAR, Infiltration "
+                                                        "Gallery, Sublaterals, Reverse Tile Drains)"
                                                     ),
                                                     "value": "infiltration_basin",
                                                     "disabled": True,

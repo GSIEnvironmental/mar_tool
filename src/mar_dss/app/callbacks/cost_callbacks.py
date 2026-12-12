@@ -1003,6 +1003,17 @@ _VALID_CONVEYANCE = {
 }
 _DEFAULT_CONVEYANCE = "gravity_ditch"
 _MILES_TO_FEET = 5280.0
+_CONVEYANCE_DISTANCE_SIG_FIGS = 2
+
+
+def _round_to_two_sig_figs(value):
+    """Round a numeric value to two significant figures."""
+    number = float(value)
+    if not math.isfinite(number):
+        return number
+    if number == 0:
+        return 0.0
+    return float(format(number, f".{_CONVEYANCE_DISTANCE_SIG_FIGS}g"))
 
 
 def _normalize_conveyance_method(method):
@@ -1031,7 +1042,7 @@ def _source_to_recharge_distance_miles():
 
 
 def _parse_conveyance_distance_miles(raw):
-    """Return a non-negative finite miles value, or None if invalid."""
+    """Return a non-negative miles value rounded to two significant figures."""
     if raw is None:
         return None
     try:
@@ -1040,7 +1051,7 @@ def _parse_conveyance_distance_miles(raw):
         return None
     if not math.isfinite(miles) or miles < 0:
         return None
-    return miles
+    return _round_to_two_sig_figs(miles)
 
 
 def _sync_conveyance_distance_storage(*, force_from_map=False):
@@ -1049,7 +1060,7 @@ def _sync_conveyance_distance_storage(*, force_from_map=False):
     Defaults to the Water Source tab map distance. Once the user edits the
     Engineering input, that value is kept until they reset from Water Source.
     """
-    map_miles = _source_to_recharge_distance_miles()
+    map_miles = _round_to_two_sig_figs(_source_to_recharge_distance_miles())
     if force_from_map:
         dash_storage.set_data("distance_to_sediment", map_miles)
         dash_storage.set_data("conveyance_distance_user_set", False)
@@ -1318,19 +1329,19 @@ def setup_cost_callbacks(app):
         ctx = dash.callback_context
 
         def _feet_label(miles):
-            feet = float(miles) * _MILES_TO_FEET
-            return f"{feet:,.0f} ft  (miles × 5,280)"
+            feet = _round_to_two_sig_figs(float(miles) * _MILES_TO_FEET)
+            return f"{feet:,.0f} ft"
 
         if not ctx.triggered:
             miles = _sync_conveyance_distance_storage()
-            return round(float(miles), 4), _feet_label(miles)
+            return _round_to_two_sig_figs(miles), _feet_label(miles)
 
         trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
         trigger_prop = ctx.triggered[0]["prop_id"].split(".")[1]
 
         if trigger_id == "conveyance-distance-reset-btn":
             miles = _sync_conveyance_distance_storage(force_from_map=True)
-            return round(float(miles), 4), _feet_label(miles)
+            return _round_to_two_sig_figs(miles), _feet_label(miles)
 
         if trigger_id == "top-tabs" or trigger_prop in ("n_blur", "n_submit"):
             # Tab open / blur: keep override if set, else refresh from map.
@@ -1344,17 +1355,17 @@ def setup_cost_callbacks(app):
                     dash_storage.set_data("distance_to_sediment", parsed)
                     dash_storage.set_data("conveyance_distance_user_set", True)
                     miles = parsed
-            return round(float(miles), 4), _feet_label(miles)
+            return _round_to_two_sig_figs(miles), _feet_label(miles)
 
         # Input value change
         parsed = _parse_conveyance_distance_miles(value)
         if parsed is None:
             miles = _sync_conveyance_distance_storage()
-            return round(float(miles), 4), _feet_label(miles)
+            return _round_to_two_sig_figs(miles), _feet_label(miles)
 
         dash_storage.set_data("distance_to_sediment", parsed)
         dash_storage.set_data("conveyance_distance_user_set", True)
-        return round(float(parsed), 4), _feet_label(parsed)
+        return _round_to_two_sig_figs(parsed), _feet_label(parsed)
 
     # Sediment removal needed (Yes/No)
     @app.callback(
