@@ -887,7 +887,7 @@ def create_cost_content():
             "Cost Summary Help",
             [
                 html.P(
-                    "Capital, annual maintenance, and 20-year net present value are "
+                    "Capital, annual O&M, and 20-year net present value are "
                     "built from Engineering settings and the design volume "
                     "(Q_design → Q_peak / V_day). Costs are estimated for all three "
                     "recharge methods. Totals refresh when you open this Cost "
@@ -905,7 +905,7 @@ def create_cost_content():
                         ),
                         html.Li(
                             [
-                                html.Strong("Annual Maintenance: "),
+                                html.Strong("Annual O&M: "),
                                 "5% of each option's Capital Total Cost.",
                             ],
                         ),
@@ -1005,7 +1005,7 @@ def create_cost_content():
                     title_color="#14555c",
                 ),
                 _cost_summary_metric_card(
-                    title="Annual Maintenance",
+                    title="Annual O&M",
                     display_id="annual-maintenance-cost-display",
                     accent="#3d5a80",
                     background="#e8eef6",
@@ -1030,6 +1030,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "Capital Cost Table",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1037,9 +1042,10 @@ def create_cost_content():
                                             id="capital-cost-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),
@@ -1050,6 +1056,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "Maintenance Cost Table",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1057,9 +1068,10 @@ def create_cost_content():
                                             id="maintenance-cost-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),
@@ -1070,6 +1082,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "20-Year Net Present Value",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1077,9 +1094,10 @@ def create_cost_content():
                                             id="npv-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),

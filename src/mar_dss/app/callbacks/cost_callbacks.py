@@ -35,13 +35,13 @@ except ImportError:
     from .cost_calculator import CostCalculator
 
 _COST_COLUMN_TO_OPTION = {
-    "Spreading Pond Cost ($)": "Surface Recharge",
+    "Surface Recharge Pond Cost ($)": "Surface Recharge",
     "Injection Wells Cost ($)": "Injection Well",
     "Dry Wells Cost ($)": "Dry Well",
-    "Spreading Pond Maintenance Cost ($)": "Surface Recharge",
+    "Surface Recharge Pond Maintenance Cost ($)": "Surface Recharge",
     "Injection Wells Maintenance Cost ($)": "Injection Well",
     "Dry Wells Maintenance Cost ($)": "Dry Well",
-    "Spreading Pond Net Present Value ($)": "Surface Recharge",
+    "Surface Recharge Pond Net Present Value ($)": "Surface Recharge",
     "Injection Wells Net Present Value ($)": "Injection Well",
     "Dry Wells Net Present Value ($)": "Dry Well",
 }
@@ -241,7 +241,7 @@ def _cost_table_dataframe(stored_df, cost_calculator, calculator_attr):
 _CAPITAL_COST_COLS = list(CAPITAL_COST_TOTAL_KEYS)
 _MAINT_COST_COLS = list(MAINTENANCE_COST_TOTAL_KEYS)
 _NPV_COLS = (
-    "Spreading Pond Net Present Value ($)",
+    "Surface Recharge Pond Net Present Value ($)",
     "Injection Wells Net Present Value ($)",
     "Dry Wells Net Present Value ($)",
 )
@@ -276,7 +276,7 @@ def _unit_cost_inflation_note_text():
     if years <= 0:
         return (
             f"Unit costs are {COST_BASE_YEAR} catalog prices "
-            f"(no escalation yet; {rate_pct:g}%/yr applies after {COST_BASE_YEAR})."
+            f"with a {rate_pct:g}%/yr escalation after {COST_BASE_YEAR}."
         )
     return (
         f"Unit costs are based on {COST_BASE_YEAR} catalog prices and inflated "
@@ -362,7 +362,7 @@ def feasibility_economics_summary_from_storage():
 
 # Method columns exclude technology-specific line items by Item name.
 _CAPITAL_METHOD_EXCLUDE_ITEMS = {
-    "Spreading Pond Cost ($)": {
+    "Surface Recharge Pond Cost ($)": {
         "Dry Well Cost",
         "Injection Wells",
         "Distribution Piping - Injection",
@@ -380,7 +380,7 @@ _CAPITAL_METHOD_EXCLUDE_ITEMS = {
     },
 }
 _MAINT_METHOD_EXCLUDE_ITEMS = {
-    "Spreading Pond Maintenance Cost ($)": {
+    "Surface Recharge Pond Maintenance Cost ($)": {
         "Dry Well Maintenance",
         "Injection Well Maintenance",
         "Injection Well Pumping and Bag Filter",
@@ -654,10 +654,10 @@ def _compute_npv_series(capital_totals, maintenance_totals):
     df = pd.DataFrame({"Year": list(range(1, 21))})
     methods = (
         (
-            "Spreading Pond",
-            "Spreading Pond Cost ($)",
-            "Spreading Pond Maintenance Cost ($)",
-            "Spreading Pond Net Present Value ($)",
+            "Surface Recharge Pond",
+            "Surface Recharge Pond Cost ($)",
+            "Surface Recharge Pond Maintenance Cost ($)",
+            "Surface Recharge Pond Net Present Value ($)",
         ),
         (
             "Injection Wells",
@@ -691,6 +691,11 @@ def _prepare_cost_display_df(df, cost_columns, not_feasible_options, label_col="
     if df is None or df.empty:
         return df
     out = df.copy()
+    # Remove subtotal_with_fees row from display
+    if label_col in out.columns:
+        out = out[
+            out[label_col].astype(str).str.strip() != "subtotal_with_fees"
+        ].copy()
     # Keep Unit Cost / Number of Units numeric for editing
     for col in ("Unit Cost $", "Number of Units"):
         if col not in out.columns:
@@ -753,6 +758,11 @@ def _editable_cost_datatable(df, table_id, summary_styles):
                 "backgroundColor": "#fff8e1",
             },
         ],
+        style_table={
+            "overflowX": "auto",
+            "border": "1px solid #ddd",
+            "borderRadius": "0.375rem",
+        },
         page_size=50,
         tooltip_header={
             "Unit Cost $": "Editable — change unit cost and totals recalculate",
@@ -780,7 +790,7 @@ def _cost_summary_single_value(text):
 
 
 def _cost_summary_option_rows(rows):
-    """Neat label / value rows for Spreading, Injection, Dry Well."""
+    """Neat label / value rows for Surface Recharge, Injection, Dry Well."""
     children = []
     for i, (label, value) in enumerate(rows):
         children.append(
@@ -835,7 +845,7 @@ def _format_cost_summary_display(cost_data, cost_type, selected_technology, not_
     def _three_option_block(spreading, injection, dry_well):
         return _cost_summary_option_rows(
             [
-                ("Spreading", _cost_str_for_option("Surface Recharge", spreading)),
+                ("Surface Recharge", _cost_str_for_option("Surface Recharge", spreading)),
                 ("Injection", _cost_str_for_option("Injection Well", injection)),
                 ("Dry Well", _cost_str_for_option("Dry Well", dry_well)),
             ],
@@ -843,19 +853,19 @@ def _format_cost_summary_display(cost_data, cost_type, selected_technology, not_
 
     if isinstance(cost_data, pd.Series):
         if cost_type == "Capital":
-            spreading_col = "Spreading Pond Cost ($)"
+            spreading_col = "Surface Recharge Pond Cost ($)"
             injection_col = "Injection Wells Cost ($)"
             dry_well_col = "Dry Wells Cost ($)"
         elif cost_type == "Maintenance":
-            spreading_col = "Spreading Pond Maintenance Cost ($)"
+            spreading_col = "Surface Recharge Pond Maintenance Cost ($)"
             injection_col = "Injection Wells Maintenance Cost ($)"
             dry_well_col = "Dry Wells Maintenance Cost ($)"
         elif cost_type == "NPV":
-            spreading_col = "Spreading Pond Net Present Value ($)"
+            spreading_col = "Surface Recharge Pond Net Present Value ($)"
             injection_col = "Injection Wells Net Present Value ($)"
             dry_well_col = "Dry Wells Net Present Value ($)"
         else:
-            spreading_col = "Spreading Pond Cost ($)"
+            spreading_col = "Surface Recharge Pond Cost ($)"
             injection_col = "Injection Wells Cost ($)"
             dry_well_col = "Dry Wells Cost ($)"
 
@@ -959,6 +969,11 @@ def _build_npv_panel(npv_df, not_feasible_options):
                 "color": "#0d47a1",
             },
         ],
+        style_table={
+            "overflowX": "auto",
+            "border": "1px solid #ddd",
+            "borderRadius": "0.375rem",
+        },
         page_size=25,
     )
     return dbc.Container(
@@ -1582,7 +1597,7 @@ def setup_cost_callbacks(app):
             cost_calculator.calculate_cost()
 
         cols = [
-            "Spreading Pond Cost ($)",
+            "Surface Recharge Pond Cost ($)",
             "Injection Wells Cost ($)",
             "Dry Wells Cost ($)",
         ]
@@ -1593,7 +1608,7 @@ def setup_cost_callbacks(app):
         )
 
         cols = [
-            "Spreading Pond Maintenance Cost ($)",
+            "Surface Recharge Pond Maintenance Cost ($)",
             "Injection Wells Maintenance Cost ($)",
             "Dry Wells Maintenance Cost ($)",
         ]
@@ -1603,7 +1618,7 @@ def setup_cost_callbacks(app):
             totals_series_to_storage_dict(maintenance_cost_num, MAINTENANCE_COST_TOTAL_KEYS),
         )
         cols = [
-            "Spreading Pond Net Present Value ($)",
+            "Surface Recharge Pond Net Present Value ($)",
             "Injection Wells Net Present Value ($)",
             "Dry Wells Net Present Value ($)",
         ]
@@ -1746,7 +1761,7 @@ def setup_cost_callbacks(app):
         maintenance_cost_table = html.Div(
             [
                 html.P(
-                    "Annual maintenance is 5% of each option's Capital Total Cost.",
+                    "Annual O&M is 5% of each option's Capital Total Cost.",
                     className="text-muted small mb-2 fw-bold",
                 ),
                 dash_table.DataTable(
@@ -1757,6 +1772,11 @@ def setup_cost_callbacks(app):
                     style_header=datatable_base_style_header(),
                     style_data=datatable_computed_data_style(whiteSpace="normal", height="auto"),
                     style_data_conditional=maintenance_summary_styles,
+                    style_table={
+                        "overflowX": "auto",
+                        "border": "1px solid #ddd",
+                        "borderRadius": "0.375rem",
+                    },
                     page_size=50,
                 ),
             ],

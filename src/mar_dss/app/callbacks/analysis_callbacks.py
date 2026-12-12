@@ -68,7 +68,7 @@ DEFAULT_SOCIAL_SCORE = 80
 
 # Technology name mapping
 TECHNOLOGY_NAMES = {
-    "spreading_basins": "Spreading Basins",
+    "spreading_basins": "Surface Recharge",
     "injection_wells": "Injection Wells",
     "dry_wells": "Dry Wells",
 }
@@ -513,8 +513,8 @@ def _get_cost_column_name(selected_technology):
 
     # Map technology identifiers to cost column names
     tech_mapping = {
-        "spreading_basins": "Spreading Pond Cost ($)",
-        "Surface Recharge": "Spreading Pond Cost ($)",
+        "spreading_basins": "Surface Recharge Pond Cost ($)",
+        "Surface Recharge": "Surface Recharge Pond Cost ($)",
         "injection_wells": "Injection Wells Cost ($)",
         "Injection Well": "Injection Wells Cost ($)",
         "dry_wells": "Dry Wells Cost ($)",
@@ -543,7 +543,7 @@ def calculate_project_cost_range(selected_technology):
 
     Returns:
         - If technology is selected: Shows cost for that technology with ±20% range
-        - If no technology selected: Shows all three costs (Spreading Pond, Injection Wells, Dry Wells)
+        - If no technology selected: Shows all three costs (Surface Recharge, Injection Wells, Dry Wells)
     """
     try:
         # Get stored cost data if available
@@ -565,10 +565,10 @@ def calculate_project_cost_range(selected_technology):
                 # We have three cost values
                 if selected_technology is None:
                     # Show all three values
-                    spreading = _format_cost_value(capital_cost.get("Spreading Pond Cost ($)", 0))
+                    spreading = _format_cost_value(capital_cost.get("Surface Recharge Pond Cost ($)", 0))
                     injection = _format_cost_value(capital_cost.get("Injection Wells Cost ($)", 0))
                     dry_well = _format_cost_value(capital_cost.get("Dry Wells Cost ($)", 0))
-                    return f"Spreading: {spreading} | Injection: {injection} | Dry Well: {dry_well}"
+                    return f"Surface Recharge: {spreading} | Injection: {injection} | Dry Well: {dry_well}"
                 else:
                     # Show selected technology cost with range
                     cost_column = _get_cost_column_name(selected_technology)
@@ -581,10 +581,10 @@ def calculate_project_cost_range(selected_technology):
                         return f"{low_str} - {high_str}"
                     else:
                         # Fallback: show all three
-                        spreading = _format_cost_value(capital_cost.get("Spreading Pond Cost ($)", 0))
+                        spreading = _format_cost_value(capital_cost.get("Surface Recharge Pond Cost ($)", 0))
                         injection = _format_cost_value(capital_cost.get("Injection Wells Cost ($)", 0))
                         dry_well = _format_cost_value(capital_cost.get("Dry Wells Cost ($)", 0))
-                        return f"Spreading: {spreading} | Injection: {injection} | Dry Well: {dry_well}"
+                        return f"Surface Recharge: {spreading} | Injection: {injection} | Dry Well: {dry_well}"
             else:
                 try:
                     low_cost = float(raw_capital) * COST_RANGE_MULTIPLIER["low"]
@@ -603,7 +603,7 @@ def calculate_project_cost_range(selected_technology):
         }
 
         if selected_technology is None:
-            return "Spreading: $1.5M - $3.0M | Injection: $2.5M - $4.5M | Dry Well: $1.0M - $2.5M"
+            return "Surface Recharge: $1.5M - $3.0M | Injection: $2.5M - $4.5M | Dry Well: $1.0M - $2.5M"
 
         cost_range = default_costs.get(selected_technology, (2.0, 4.0))
         return f"${cost_range[0]:.1f}M - ${cost_range[1]:.1f}M"
@@ -740,7 +740,7 @@ def extract_capital_costs(cost_calculator):
     Returns:
         pandas Series with capital costs for each technology
     """
-    cols = ["Spreading Pond Cost ($)", "Injection Wells Cost ($)", "Dry Wells Cost ($)"]
+    cols = ["Surface Recharge Pond Cost ($)", "Injection Wells Cost ($)", "Dry Wells Cost ($)"]
     capital_cost_num = cost_calculator.capital_costs_calculations.loc["Capital Total Cost", cols]
     return capital_cost_num
 
@@ -765,7 +765,7 @@ def map_costs_to_options(capital_costs_series, maintenance_costs_series=None):
     """
     # Map capital costs
     capital_mapping = {
-        "Surface Recharge": capital_costs_series.get("Spreading Pond Cost ($)", 1000000),
+        "Surface Recharge": capital_costs_series.get("Surface Recharge Pond Cost ($)", 1000000),
         "Dry Well": capital_costs_series.get("Dry Wells Cost ($)", 1000000),
         "Injection Well": capital_costs_series.get("Injection Wells Cost ($)", 1000000),
     }
@@ -780,7 +780,7 @@ def map_costs_to_options(capital_costs_series, maintenance_costs_series=None):
     # If maintenance costs are provided, include them
     if maintenance_costs_series is not None:
         maintenance_mapping = {
-            "Surface Recharge": maintenance_costs_series.get("Spreading Pond Maintenance Cost ($)", 0),
+            "Surface Recharge": maintenance_costs_series.get("Surface Recharge Pond Maintenance Cost ($)", 0),
             "Dry Well": maintenance_costs_series.get("Dry Wells Maintenance Cost ($)", 0),
             "Injection Well": maintenance_costs_series.get("Injection Wells Maintenance Cost ($)", 0),
         }

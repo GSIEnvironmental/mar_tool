@@ -47,19 +47,19 @@ def _get_decision_matrix(dss_results):
 
     # Map option names to cost column names
     option_to_capital_col = {
-        "Surface Recharge": "Spreading Pond Cost ($)",
+        "Surface Recharge": "Surface Recharge Pond Cost ($)",
         "Injection Well": "Injection Wells Cost ($)",
         "Dry Well": "Dry Wells Cost ($)",
     }
 
     option_to_maintenance_col = {
-        "Surface Recharge": "Spreading Pond Maintenance Cost ($)",
+        "Surface Recharge": "Surface Recharge Pond Maintenance Cost ($)",
         "Injection Well": "Injection Wells Maintenance Cost ($)",
         "Dry Well": "Dry Wells Maintenance Cost ($)",
     }
 
     option_to_npv_col = {
-        "Surface Recharge": "Spreading Pond Net Present Value ($)",
+        "Surface Recharge": "Surface Recharge Pond Net Present Value ($)",
         "Injection Well": "Injection Wells Net Present Value ($)",
         "Dry Well": "Dry Wells Net Present Value ($)",
     }

@@ -761,7 +761,7 @@ def create_feasibilities_content():
                 placement="top",
             ),
             dbc.Tooltip(
-                "Annual maintenance cost comparison across options",
+                "Annual O&M cost comparison across options",
                 target="maintenance-cost-chart",
                 placement="top",
             ),
