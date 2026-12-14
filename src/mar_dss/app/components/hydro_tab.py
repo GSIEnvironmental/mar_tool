@@ -22,7 +22,8 @@ columns = ["parameter", "Depth/Thickness (ft)", "Hydraulic Conductivity", "Stora
 
 # Display labels for Initial Hydrogeologic Feasibility (internal option.name unchanged)
 INITIAL_FEASIBILITY_OPTION_LABELS = {
-    "Surface Recharge": "Surface Recharge (e.g., Infiltration Basin)",
+    "Surface Recharge": "Surface Recharge (e.g., Infiltration Basin, Ag MAR, Flood MAR, Infiltration Gallery,"
+    " Sublaterals, Reverse Tile Drains)",
     "Dry Well": "Dry Well(s)",
     "Injection Well": "Injection Well(s)",
 }
@@ -41,7 +42,7 @@ SOIL_PROPERTIES = {
     "Silt": {"conductivity": 0.01, "storage": 0.0001, "yield": 0.10},
     "Loam": {"conductivity": 0.001, "storage": 0.0001, "yield": 0.05},
     "Clay": {"conductivity": 0.0001, "storage": 0.0001, "yield": 0.01},
-    "Other": {"conductivity": 0.063, "storage": 0.0001, "yield": 0.14},
+    "Other": {"conductivity": "", "storage": "", "yield": ""},
 }
 
 
@@ -88,21 +89,21 @@ def default_stratigraphy_layers():
     return [
         {
             "layer": "Sand",
-            "thickness": 60.0,
+            "thickness": "",
             **sand,
             "selected": False,
             "recharge_target": True,
         },
         {
             "layer": "Silt",
-            "thickness": 60.0,
+            "thickness": "",
             **silt,
             "selected": False,
             "recharge_target": False,
         },
         {
             "layer": "Gravel",
-            "thickness": 60.0,
+            "thickness": "",
             **gravel,
             "selected": False,
             "recharge_target": False,
@@ -496,7 +497,7 @@ def create_default_parameters_help_modal():
                     ),
                     html.P(
                         [
-                            html.Strong("Maximum dry well transfer rate "),
+                            html.Strong("Average dry well transfer rate "),
                             _help_eq("Q_dw"),
                             " (gallons/minute). ",
                             "Caps the Theis-derived dry-well rate in Stage 2b (converted internally to ft³/day): ",
@@ -1825,7 +1826,7 @@ def create_groundwater_level_help_modal():
                                 ],
                                 className="mb-3",
                             ),
-                            html.Dt("Maximum MAR Storage Depth (ft)", className="fw-bold"),
+                            html.Dt("Minimum Distance Between Ground Surface and Groundwater Level (ft)", className="fw-bold"),
                             html.Dd(
                                 "Maximum vertical thickness of the vadose / storage zone you "
                                 "are willing (or allowed) to use for recharge above the water "
@@ -1962,7 +1963,7 @@ def _build_groundwater_level_tab():
                                         className="mb-2",
                                     ),
                                     html.Label(
-                                        "Maximum MAR Storage Depth (ft)",
+                                        "Minimum Distance Between Ground Surface and Groundwater Level (ft)",
                                         className="fw-bold",
                                         style={"fontSize": "12px"},
                                     ),
@@ -2003,7 +2004,7 @@ def _build_groundwater_level_tab():
                                                     html.Tr(
                                                         [
                                                             html.Th("Month", style={"width": "45%"}),
-                                                            html.Th("Elevation (ft)", style={"width": "55%"}),
+                                                            html.Th("Groundwater Elevation (ft)", style={"width": "55%"}),
                                                         ],
                                                     ),
                                                 ],
@@ -2680,7 +2681,7 @@ RULE_DEFAULT_SCALAR_ROWS = [
     ),
     (
         "max_dry_well_transfer_rate_gpm",
-        "Maximum dry well transfer rate (gallons/minute)",
+        "Average dry well transfer rate (gallons/minute)",
         1,
         "Caps dry-well rate for well-count sizing and cost transfer timing (gpm; "
         "converted to ft³/day for Theis sizing).",

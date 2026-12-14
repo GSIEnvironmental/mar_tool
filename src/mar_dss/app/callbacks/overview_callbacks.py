@@ -356,6 +356,7 @@ def setup_overview_callbacks(app):
             map_style=style,
             uirevision=uirevision,
             fill_container=fill_container,
+            include_source_recharge=True,
         )
 
     @app.callback(
@@ -365,16 +366,6 @@ def setup_overview_callbacks(app):
     )
     def apply_overview_map_basemap_overview(style_overview):
         return _overview_map_figure_with_style(style_overview, fill_container=True)
-
-    @app.callback(
-        Output("water-source-location-map", "figure"),
-        Input("water-source-overview-map-basemap", "value"),
-        prevent_initial_call=True,
-    )
-    def apply_overview_map_basemap_water_source(style_ws):
-        style = style_ws if style_ws in ALLOWED_OVERVIEW_BASEMAP_STYLES else DEFAULT_OVERVIEW_MAP_BASEMAP
-        dash_storage.set_data("overview_map_basemap", style)
-        return build_water_source_location_map_figure(style)
 
     app.clientside_callback(
         ClientsideFunction(
@@ -388,29 +379,20 @@ def setup_overview_callbacks(app):
         ],
     )
 
-    app.clientside_callback(
-        ClientsideFunction(
-            namespace="clientside",
-            function_name="installWaterSourceMapClickRelay",
-        ),
-        Output("water-source-map-click-relay-hook", "children"),
-        [
-            Input("water-source-location-map", "figure"),
-            Input("top-tabs", "active_tab"),
-        ],
-    )
-
     @app.callback(
         Output("location-map", "figure", allow_duplicate=True),
         Output("location-card-header", "children", allow_duplicate=True),
         Output("project-location-input", "value", allow_duplicate=True),
         Output("project-location-store", "data", allow_duplicate=True),
         Input("overview-map-mapbox-click-store", "data"),
-        State("overview-map-basemap", "value"),
+        [
+            State("overview-map-basemap", "value"),
+            State("overview-map-site-radio", "value"),
+        ],
         prevent_initial_call=True,
     )
-    def place_overview_site_from_map_click(picked, basemap_dropdown_value):
-        """Place the red project-location marker at the map click."""
+    def place_overview_site_from_map_click(picked, basemap_dropdown_value, map_site_radio_value):
+        """Place the project, source, or recharge marker at the map click."""
         if not picked or not isinstance(picked, dict):
             return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
@@ -422,20 +404,27 @@ def setup_overview_callbacks(app):
         except (TypeError, ValueError):
             return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
-        dash_storage.set_data("overview_map_lat", lat_f)
-        dash_storage.set_data("overview_map_lon", lon_f)
-
-        try:
-            from mar_dss.app.components.water_source_tab import get_location_details
-        except ImportError:
-            from ..components.water_source_tab import get_location_details
-
-        location_name = get_location_details(lat_f, lon_f)
-        dash_storage.set_data("project_location", location_name)
-        dash_storage.set_data(
-            "overview_map_location_label",
-            f"Project Location — {location_name}",
-        )
+        role = map_site_radio_value or "project_location"
+        location_name = dash_storage.get_data("project_location") or ""
+        if role == "source_site":
+            dash_storage.set_data("water_map_source_lat", lat_f)
+            dash_storage.set_data("water_map_source_lon", lon_f)
+        elif role == "recharge_site":
+            dash_storage.set_data("water_map_recharge_lat", lat_f)
+            dash_storage.set_data("water_map_recharge_lon", lon_f)
+        else:
+            dash_storage.set_data("overview_map_lat", lat_f)
+            dash_storage.set_data("overview_map_lon", lon_f)
+            try:
+                from mar_dss.app.components.water_source_tab import get_location_details
+            except ImportError:
+                from ..components.water_source_tab import get_location_details
+            location_name = get_location_details(lat_f, lon_f)
+            dash_storage.set_data("project_location", location_name)
+            dash_storage.set_data(
+                "overview_map_location_label",
+                f"Project Location — {location_name}",
+            )
 
         fig = _overview_map_figure_with_style(basemap_dropdown_value, fill_container=True)
         hdr = get_overview_map_header_text()
@@ -447,57 +436,14 @@ def setup_overview_callbacks(app):
         )
 
     @app.callback(
-        Output("water-source-location-map", "figure", allow_duplicate=True),
-        Input("water-source-map-mapbox-click-store", "data"),
+        Output("overview-site-coordinates-summary", "children"),
         [
-            State("water-source-overview-map-basemap", "value"),
-            State("water-source-map-site-radio", "value"),
-        ],
-        prevent_initial_call=True,
-    )
-    def place_water_source_site_from_map_click(
-        picked,
-        basemap_dropdown_value,
-        map_site_radio_value,
-    ):
-        """Place Source / Recharge from map picks (relay fills ``picked`` lat/lon)."""
-        if not picked or not isinstance(picked, dict):
-            return dash.no_update
-
-        lat = picked.get("lat")
-        lon = picked.get("lon")
-        try:
-            lat_f = float(lat)
-            lon_f = float(lon)
-        except (TypeError, ValueError):
-            return dash.no_update
-
-        role = map_site_radio_value
-        if role not in ("source_site", "recharge_site"):
-            role = "source_site"
-
-        if role == "recharge_site":
-            dash_storage.set_data("water_map_recharge_lat", lat_f)
-            dash_storage.set_data("water_map_recharge_lon", lon_f)
-        else:
-            dash_storage.set_data("water_map_source_lat", lat_f)
-            dash_storage.set_data("water_map_source_lon", lon_f)
-
-        bm = basemap_dropdown_value
-        if bm not in ALLOWED_OVERVIEW_BASEMAP_STYLES:
-            bm = DEFAULT_OVERVIEW_MAP_BASEMAP
-
-        return build_water_source_location_map_figure(bm)
-
-    @app.callback(
-        Output("water-source-site-coordinates-summary", "children"),
-        [
-            Input("water-source-location-map", "figure"),
+            Input("location-map", "figure"),
             Input("top-tabs", "active_tab"),
         ],
     )
-    def update_water_source_site_coordinates_summary(_figure, _active_tab):
-        """Refresh lat/lon/distance when map markers move or user switches tabs."""
+    def update_overview_site_coordinates_summary(_figure, _active_tab):
+        """Refresh source/recharge coordinates and distance on the Overview tab."""
         return water_source_site_coordinates_summary_children()
 
     # Overview-map pan/zoom and Project Location (components exist only on Overview tab)
@@ -555,17 +501,6 @@ def setup_overview_callbacks(app):
             stored_project_location,
             stored_project_location,
         )
-
-    @app.callback(
-        Output("water-source-location-card-header", "children"),
-        Input("water-source-location-map", "relayoutData"),
-        prevent_initial_call=True,
-    )
-    def update_water_source_location_card_only(relayout_water):
-        if not _relayout_has_mapbox_camera(relayout_water):
-            return dash.no_update
-        hdr, _ = _persist_shared_map_view_from_relayout(relayout_water)
-        return hdr
 
     # Combined project path (workspace + file name) — kept as two storage keys for save/load CSV
     @app.callback(

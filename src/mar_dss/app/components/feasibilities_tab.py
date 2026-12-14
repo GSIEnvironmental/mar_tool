@@ -489,16 +489,6 @@ def _water_quality_constraints_help_modal():
                                 "not meet water-quality objectives and can worsen "
                                 "liability.",
                             ),
-                            _constraint_entry(
-                                "Target Aquifer Naturally Occurring Contaminants",
-                                "Whether natural geogenic contaminants (e.g. metals, "
-                                "arsenic) affect the target aquifer.",
-                                "Yes → 2 (warning; site-specific cost / treatment may "
-                                "be needed beyond this tool). Unknown → data-gap "
-                                "warning (2). No → 0.",
-                                "Natural contaminants may still allow MAR but often "
-                                "need extra monitoring, blending, or treatment.",
-                            ),
                         ],
                         className="mb-0",
                     ),

@@ -1,4 +1,4 @@
-"""
+﻿"""
 General tab content and utilities for MAR DSS dashboard (Water Source).
 """
 
@@ -447,6 +447,7 @@ def create_location_map(
     map_style=None,
     uirevision="mar-overview-location-map",
     fill_container=False,
+    include_source_recharge=False,
 ):
     """Create a map centered on specified location with default Sacramento."""
     style = _normalize_map_style(map_style)
@@ -462,6 +463,30 @@ def create_location_map(
             name=location_name,
         ),
     )
+    if include_source_recharge:
+        slat, slon, rlat, rlon = ensure_water_source_site_coordinates()
+        fig.add_trace(
+            _SCATTER_MAP_TRACE(
+                lat=[slat],
+                lon=[slon],
+                mode="markers",
+                marker={"size": 18, "color": "#fd7e14", "symbol": "circle"},
+                text=["Source Site"],
+                textposition="top center",
+                name="Source Site",
+            ),
+        )
+        fig.add_trace(
+            _SCATTER_MAP_TRACE(
+                lat=[rlat],
+                lon=[rlon],
+                mode="markers",
+                marker={"size": 18, "color": "#0d6efd", "symbol": "circle"},
+                text=["Recharge Site"],
+                textposition="top center",
+                name="Recharge Site",
+            ),
+        )
     map_layout = _mapbox_dict_for_style(style, lat, lon, zoom)
     layout = {
         _MAP_LAYOUT_KEY: map_layout,
@@ -478,7 +503,7 @@ def create_location_map(
 
 
 def create_monthly_flow_chart(flow_data=None):
-    """Create a chart showing monthly flow and cumulative annual flow."""
+    """Create a chart showing monthly volume and cumulative annual volume."""
     months = [
         "Jan",
         "Feb",
@@ -503,7 +528,7 @@ def create_monthly_flow_chart(flow_data=None):
         go.Bar(
             x=months,
             y=monthly_flow,
-            name="Monthly Flow",
+            name="Monthly Volume",
             marker_color="lightblue",
             yaxis="y",
         ),
@@ -513,17 +538,17 @@ def create_monthly_flow_chart(flow_data=None):
             x=months,
             y=cumulative_flow,
             mode="lines+markers",
-            name="Cumulative Annual Flow",
+            name="Cumulative Annual Volume",
             line={"color": "red", "width": 3},
             marker={"size": 8},
             yaxis="y2",
         ),
     )
     fig.update_layout(
-        title="Monthly Flow and Cumulative Annual Flow",
+        title="Monthly Volume and Cumulative Annual Volume",
         xaxis_title="Month",
-        yaxis={"title": "Monthly Flow (ft\u00b3/month)", "side": "left"},
-        yaxis2={"title": "Cumulative Flow (ft\u00b3)", "side": "right", "overlaying": "y"},
+        yaxis={"title": "Monthly Volume (ft\u00b3/month)", "side": "left"},
+        yaxis2={"title": "Cumulative Volume (ft\u00b3)", "side": "right", "overlaying": "y"},
         height=480,
         width=800,
         margin={"l": 0, "r": 50, "t": 50, "b": 50},
@@ -548,7 +573,7 @@ FLOW_MONTHS = [
     "Dec",
 ]
 FLOW_DEFAULTS = [0.0] * 12
-FLOW_VALUE_COL = "Flow (ft³/month)"
+FLOW_VALUE_COL = "Volume (ft³/month)"
 
 
 def _normalize_monthly_flows(monthly_flows_raw):
@@ -660,7 +685,7 @@ def _get_flow_store_data():
 
 
 def create_editable_flow_table(flow_data=None):
-    """Excel-like monthly flow editor: values commit on blur (no Enter required)."""
+    """Excel-like monthly volume editor: values commit on blur (no Enter required)."""
     if flow_data:
         monthly_flows = [float(flow_data.get(month, 0) or 0) for month in FLOW_MONTHS]
     else:
@@ -670,7 +695,7 @@ def create_editable_flow_table(flow_data=None):
         html.Tr(
             [
                 html.Th("Month", className="text-center text-white py-2 px-2"),
-                html.Th("Flow (ft³/month)", className="text-center text-white py-2 px-2"),
+                html.Th("Volume (ft³/month)", className="text-center text-white py-2 px-2"),
             ],
             style={"backgroundColor": "#28a745"},
         ),
@@ -734,7 +759,7 @@ def create_water_source_location_map_card(water_source=None):
         )
 
     _, _, _, _, basemap = get_overview_map_figure_params()
-    header_text = get_overview_map_header_text()
+    header_text = "Water Source"
     return dbc.Card(
         [
             dbc.CardHeader(
@@ -765,7 +790,7 @@ def create_water_source_location_map_card(water_source=None):
                             dbc.Col(
                                 [
                                     html.Label(
-                                        "Water Source",
+                                        "Select the source of the water to be recharged",
                                         className="fw-bold small mb-1 text-primary",
                                     ),
                                     dcc.Dropdown(
@@ -774,6 +799,7 @@ def create_water_source_location_map_card(water_source=None):
                                         value=water_source,
                                         placeholder="Select water source...",
                                         className="mb-0",
+                                        searchable=False,
                                     ),
                                 ],
                                 xs=12,
@@ -881,6 +907,7 @@ def create_water_source_location_map_card(water_source=None):
                                                 value=basemap,
                                                 clearable=False,
                                                 className="mb-0",
+                                                searchable=False,
                                                 style={
                                                     "width": "220px",
                                                     "minWidth": "180px",
@@ -961,7 +988,7 @@ def create_water_source_location_map_card(water_source=None):
 
 
 def _create_optional_runoff_calculations_card():
-    """Card below Flow Estimates: nested Runoff Calculator and Watershed tabs."""
+    """Card below Volume Estimates: nested Runoff Calculator and Watershed tabs."""
     water_source = dash_storage.get_data("water_source") or "surface_water_sources"
     show_warning = water_source not in RUNOFF_RELEVANT_WATER_SOURCES
     view_runoff = bool(dash_storage.get_data("view_runoff_calculator"))
@@ -1063,7 +1090,10 @@ def _create_optional_runoff_calculations_card():
         [
             dbc.Checkbox(
                 id="view-runoff-calculator-check",
-                label=html.Strong("View Runoff Calculator (only if runoff calculator is to be used)"),
+                label=html.Strong(
+                    "Runoff Calculator (Optional)", 
+                    style={"color": "#212529"},
+                ),
                 value=view_runoff,
                 className="mb-2 collapse-toggle-check label-dark-grey",
             ),
@@ -1128,7 +1158,7 @@ def create_water_source_configuration_help_modal():
                     html.P(
                         "Define where MAR water comes from and how it relates to the "
                         "recharge site. These settings are saved with your project and flow "
-                        "into flow estimates, runoff tools, engineering options, cost "
+                        "into volume estimates, runoff tools, engineering options, cost "
                         "analysis, and decision support.",
                         className="text-muted mb-3",
                     ),
@@ -1163,22 +1193,22 @@ def create_water_source_configuration_help_modal():
 
 
 def create_volume_estimates_help_modal():
-    """Help modal for Flow Estimates inputs and decision use."""
+    """Help modal for Volume Estimates inputs and decision use."""
     help_items = [
         (
-            "Monthly Average Flow (ft³/month)",
-            "Enter the flow of water potentially available for MAR in each calendar "
+            "Monthly Average Volume (ft³/month)",
+            "Enter the volume of water potentially available for MAR in each calendar "
             "month. Values are averages (not a single storm). The sum of "
             "all twelve months approximates annual supply. Edit a cell and click away or "
             "Tab to save; no Enter key is required.",
         ),
         (
-            "Monthly Flow Chart",
-            "Visual summary of the table: monthly bars and cumulative annual flow. "
+            "Monthly Volume Chart",
+            "Visual summary of the table: monthly bars and cumulative annual volume. "
             "Updates automatically when table values change.",
         ),
         (
-            "Runoff calculator (optional)",
+            "Runoff Calculator (Optional)",
             [
                 "Runoff calculator in the following section can be used to estimate "
                 "available surface water. If you decide to use runoff calculator values "
@@ -1188,8 +1218,8 @@ def create_volume_estimates_help_modal():
             ],
         ),
         (
-            "Use in MAR-Tool decisions",
-            "Monthly flows become source water flow in the integrated feasibility "
+            "Use in MAR-Tool Decisions",
+            "Monthly volumes become source water volumes in the integrated feasibility "
             "analysis. They drive spread-area sizing, injection and dry-well counts, "
             "annual recharge comparisons, and water-balance checks against aquifer "
             "storage and operational limits on the Analysis tab.",
@@ -1199,17 +1229,17 @@ def create_volume_estimates_help_modal():
     return dbc.Modal(
         [
             dbc.ModalHeader(
-                dbc.ModalTitle("Flow Estimates Help"),
+                dbc.ModalTitle("Volume Estimates Help"),
                 close_button=True,
             ),
             dbc.ModalBody(
                 [
                     html.P(
                         "Document how much water may be available for MAR each month. "
-                        "These flows are saved with your project and feed engineering "
+                        "These volumes are saved with your project and feed engineering "
                         "sizing, cost analysis, and feasibility decision rules. The "
                         "maximum monthly value also sets Engineering Design Metrics "
-                        "(design event flow = max monthly flow ÷ number of events).",
+                        "(design event volume = max monthly volume ÷ number of events).",
                         className="text-muted mb-3",
                     ),
                     html.Dl(
@@ -1258,7 +1288,47 @@ def create_water_source_info_tab():
         dbc.Row(
             [
                 dbc.Col(
-                    [create_water_source_location_map_card(water_source)],
+                    [
+                        dbc.Card(
+                            [
+                                dbc.CardHeader(
+                                    html.Div(
+                                        [
+                                            html.Span("Water Source Configuration", className="fw-bold"),
+                                            html.Button(
+                                                "?",
+                                                id="water-source-config-help-btn",
+                                                type="button",
+                                                className="mar-help-btn",
+                                                title="Help: explain water source configuration",
+                                            ),
+                                        ],
+                                        className="d-flex align-items-center justify-content-between w-100",
+                                    ),
+                                    className="bg-primary text-white py-2",
+                                ),
+                                dbc.CardBody(
+                                    [
+                                        create_water_source_configuration_help_modal(),
+                                        html.Label(
+                                            "Select the source of the water to be recharged",
+                                            className="fw-bold small mb-1 text-primary",
+                                        ),
+                                        dcc.Dropdown(
+                                            id="water-source-dropdown",
+                                            options=WATER_SOURCE_OPTIONS,
+                                            value=water_source,
+                                            placeholder="Select water source...",
+                                            className="mb-0",
+                                            searchable=False,
+                                        ),
+                                    ],
+                                    className="p-3",
+                                ),
+                            ],
+                            className="mb-0",
+                        ),
+                    ],
                     width=12,
                 ),
             ],
@@ -1274,7 +1344,7 @@ def create_water_source_info_tab():
                                     html.Div(
                                         [
                                             html.Span(
-                                                "Flow Estimates",
+                                                "Source Water Volume Estimates",
                                                 className="fw-bold",
                                             ),
                                             html.Button(
@@ -1282,7 +1352,7 @@ def create_water_source_info_tab():
                                                 id="volume-estimates-help-btn",
                                                 type="button",
                                                 className="mar-help-btn",
-                                                title="Help: explain flow estimates",
+                                                title="Help: explain volume estimates",
                                             ),
                                         ],
                                         className="d-flex align-items-center justify-content-between w-100",
@@ -1293,7 +1363,9 @@ def create_water_source_info_tab():
                                     [
                                         create_volume_estimates_help_modal(),
                                         html.P(
-                                            "Total monthly flow potentially available for MAR",
+                                            "Total volume potentially available for MAR. If the water source is runoff, "
+                                            "the Runoff Calculator in the following section can be used to estimate potentially "
+                                            "available source water volumes.",
                                             className="text-muted fs-6 mb-1",
                                         ),
                                         html.P(
@@ -1312,7 +1384,7 @@ def create_water_source_info_tab():
                                                 dbc.Col(
                                                     [
                                                         html.Label(
-                                                            "Monthly Average Flow (ft³/month)",
+                                                            "Monthly Average Volume (ft³/month)",
                                                             className="fw-bold mb-2",
                                                         ),
                                                         dbc.Checkbox(
@@ -1336,7 +1408,7 @@ def create_water_source_info_tab():
                                                 dbc.Col(
                                                     [
                                                         html.Label(
-                                                            "Monthly Flow Chart",
+                                                            "Monthly Volume Chart",
                                                             className="fw-bold mb-2",
                                                         ),
                                                         dcc.Graph(
@@ -1355,7 +1427,7 @@ def create_water_source_info_tab():
                                             placement="top",
                                         ),
                                         dbc.Tooltip(
-                                            "Monthly flow bars and cumulative annual flow trend",
+                                            "Monthly volume bars and cumulative annual volume trend",
                                             target="monthly-flow-chart",
                                             placement="top",
                                         ),

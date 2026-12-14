@@ -12,10 +12,12 @@ from mar_dss.app.utils.project_storage import normalize_stored_string
 
 try:
     from mar_dss.app.components.water_source_tab import create_location_map
+    from mar_dss.app.components.water_source_tab import water_source_site_coordinates_summary_children
     from mar_dss.app.utils.project_file_path import format_project_path
 except ImportError:
     from ..utils.project_file_path import format_project_path
     from .water_source_tab import create_location_map
+    from .water_source_tab import water_source_site_coordinates_summary_children
 
 DEFAULT_OVERVIEW_MAP_LAT = 38.5816
 DEFAULT_OVERVIEW_MAP_LON = -121.4944
@@ -271,7 +273,6 @@ def create_mar_purpose_section():
             dbc.CardBody(
                 [
                     create_starting_information_help_modal(),
-                    html.H6("Project Setup", className="fw-bold mb-2"),
                     html.Label("Project Name", className="fw-bold small mb-1"),
                     dbc.Input(
                         id="project-name-input",
@@ -311,7 +312,7 @@ def create_mar_purpose_section():
                         id="mar-purpose-checklist",
                         options=[
                             {
-                                "label": "Secure Water Supply",
+                                "label": "Augment Water Supply",
                                 "value": "secure_water_supply",
                             },
                             {
@@ -335,7 +336,7 @@ def create_mar_purpose_section():
                                 "value": "reduce_subsidence",
                             },
                             {
-                                "label": "Protect Riparian Ecosystems/Maintain Minimum Streamflow",
+                                "label": "Protect Groundwater Dependent Ecosystems",
                                 "value": "protect_riparian_ecosystems",
                             },
                         ],
@@ -359,7 +360,7 @@ def create_mar_purpose_section():
                     ),
                     html.Label("Land Area Available for Recharge (acres)", className="fw-bold small mb-1"),
                     html.Small(
-                        "Total land surface area available for the MAR recharge site",
+                        "Total land surface available for the MAR recharge site in acres",
                         className="text-muted d-block mb-1",
                     ),
                     dbc.Input(
@@ -374,13 +375,14 @@ def create_mar_purpose_section():
                     ),
                     html.Label("Land Use", className="fw-bold small mb-1"),
                     html.P(
-                        "Primary land use type for the MAR recharge site",
+                        "Primary land use of the MAR recharge site",
                         className="text-muted small mb-2",
                     ),
                     dcc.Dropdown(
                         id="land-use-dropdown",
                         options=LAND_USE_OPTIONS,
                         value=land_use,
+                        searchable=False,
                         style={"margin-top": "4px", "margin-bottom": "8px"},
                     ),
                     html.Label("Ground Surface Slope (%)", className="fw-bold small mb-1"),
@@ -458,6 +460,56 @@ def create_location_map_section():
             ),
             dbc.CardBody(
                 [
+                    html.Label(
+                        "Source and Recharge Sites",
+                        className="fw-bold small mb-1",
+                        style={"color": "#495057"},
+                    ),
+                    html.Div(
+                        "Choose a marker, then click the map to place it",
+                        className="small text-muted mb-2",
+                    ),
+                    dcc.RadioItems(
+                        id="overview-map-site-radio",
+                        options=[
+                            {
+                                "label": html.Span(
+                                    ["Project Location ", html.Span("\u25cf", style={"color": "#dc3545", "fontSize": "1.1rem"})],
+                                    className="d-inline-flex align-items-center",
+                                ),
+                                "value": "project_location",
+                            },
+                            {
+                                "label": html.Span(
+                                    ["Source Site ", html.Span("\u25cf", style={"color": "#fd7e14", "fontSize": "1.1rem"})],
+                                    className="d-inline-flex align-items-center",
+                                ),
+                                "value": "source_site",
+                            },
+                            {
+                                "label": html.Span(
+                                    ["Recharge Site ", html.Span("\u25cf", style={"color": "#0d6efd", "fontSize": "1.1rem"})],
+                                    className="d-inline-flex align-items-center",
+                                ),
+                                "value": "recharge_site",
+                            },
+                        ],
+                        value="project_location",
+                        className="mb-2 small",
+                        inline=True,
+                        labelStyle={
+                            "display": "inline-flex",
+                            "alignItems": "center",
+                            "marginRight": "1rem",
+                            "cursor": "pointer",
+                        },
+                        inputStyle={"marginRight": "4px"},
+                    ),
+                    html.Div(
+                        id="overview-site-coordinates-summary",
+                        children=water_source_site_coordinates_summary_children(),
+                        className="mb-2",
+                    ),
                     html.Label("Basemap", className="fw-bold small me-2"),
                     dcc.Dropdown(
                         id="overview-map-basemap",
@@ -465,6 +517,7 @@ def create_location_map_section():
                         value=basemap,
                         clearable=False,
                         className="mb-2",
+                        searchable=False,
                         style={"maxWidth": "320px"},
                     ),
                     dbc.Tooltip(
@@ -493,6 +546,7 @@ def create_location_map_section():
                                     zoom=float(zoom),
                                     map_style=basemap,
                                     fill_container=True,
+                                    include_source_recharge=True,
                                 ),
                                 config={"displayModeBar": True, "scrollZoom": True},
                                 id="location-map",
@@ -566,6 +620,7 @@ def create_site_description_section():
                         id="land-use-dropdown",
                         options=LAND_USE_OPTIONS,
                         value=land_use,
+                        searchable=False,
                         style={"margin-top": "10px", "margin-bottom": "15px"},
                     ),
                     html.Label("Ground Surface Slope (%)", className="fw-bold"),

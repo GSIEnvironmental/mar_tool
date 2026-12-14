@@ -152,13 +152,6 @@ PARAMETER_DEFINITIONS = {
         "allowed_values": ["Unknown", "No", "Yes"],
         "storage_key": "wq_aquifer_anthropogenic",
     },
-    "wq_aquifer_natural": {
-        "name": "Target Aquifer Naturally Occurring Contaminants",
-        "type": "categorical",
-        "group": "Environmental",
-        "allowed_values": ["Unknown", "No", "Yes"],
-        "storage_key": "wq_aquifer_natural",
-    },
 }
 
 

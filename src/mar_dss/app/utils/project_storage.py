@@ -33,7 +33,6 @@ _STRING_KEYS = frozenset(
         "wq_source_turbidity",
         "wq_vadose_impacted",
         "wq_aquifer_anthropogenic",
-        "wq_aquifer_natural",
     },
 )
 
@@ -143,7 +142,6 @@ def build_project_storage_defaults() -> dict[str, Any]:
         ],
         "view_runoff_calculator": False,
         "view_recharge_mound_outputs": False,
-        "view_treatment_cost_guidance": False,
         "view_feasibility_details": False,
         "physical_parameters": [],
         "chemical_parameters": [],
@@ -153,7 +151,6 @@ def build_project_storage_defaults() -> dict[str, Any]:
         "wq_source_turbidity": "Unknown",
         "wq_vadose_impacted": "Unknown",
         "wq_aquifer_anthropogenic": "Unknown",
-        "wq_aquifer_natural": "Unknown",
         "vadose_zone_pollution": "None",
         "aq_type": "unconfined",
         "confined_aquifer_head_ft": None,
