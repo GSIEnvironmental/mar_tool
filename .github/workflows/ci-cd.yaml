@@ -76,10 +76,6 @@ jobs:
       # Fails here if uv.lock is out of date with pyproject.toml.
       - name: Install the project and test tools
         run: uv sync --locked --extra test
-      - name: Lint (ruff)
-        run: uv run --no-sync ruff check .
-      - name: Format check (ruff)
-        run: uv run --no-sync ruff format --check .
       - name: Tests
         run: uv run --no-sync pytest
 

@@ -749,13 +749,11 @@ def create_water_source_location_map_card(water_source=None):
         from mar_dss.app.components.overview_tab import (
             OVERVIEW_BASEMAP_OPTIONS,
             get_overview_map_figure_params,
-            get_overview_map_header_text,
         )
     except ImportError:
         from ..components.overview_tab import (
             OVERVIEW_BASEMAP_OPTIONS,
             get_overview_map_figure_params,
-            get_overview_map_header_text,
         )
 
     _, _, _, _, basemap = get_overview_map_figure_params()
@@ -1363,9 +1361,12 @@ def create_water_source_info_tab():
                                     [
                                         create_volume_estimates_help_modal(),
                                         html.P(
-                                            "Total volume potentially available for MAR. If the water source is runoff, "
-                                            "the Runoff Calculator in the following section can be used to estimate potentially "
-                                            "available source water volumes.",
+                                            (
+                                                "Total volume potentially available for MAR. If the water "
+                                                "source is runoff, the Runoff Calculator in the following "
+                                                "section can be used to estimate potentially available "
+                                                "source water volumes."
+                                            ),
                                             className="text-muted fs-6 mb-1",
                                         ),
                                         html.P(

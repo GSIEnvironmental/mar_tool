@@ -11,13 +11,14 @@ import mar_dss.app.utils.helpers as helpers
 from mar_dss.app.utils.project_storage import normalize_stored_string
 
 try:
-    from mar_dss.app.components.water_source_tab import create_location_map
-    from mar_dss.app.components.water_source_tab import water_source_site_coordinates_summary_children
+    from mar_dss.app.components.water_source_tab import (
+        create_location_map,
+        water_source_site_coordinates_summary_children,
+    )
     from mar_dss.app.utils.project_file_path import format_project_path
 except ImportError:
     from ..utils.project_file_path import format_project_path
-    from .water_source_tab import create_location_map
-    from .water_source_tab import water_source_site_coordinates_summary_children
+    from .water_source_tab import create_location_map, water_source_site_coordinates_summary_children
 
 DEFAULT_OVERVIEW_MAP_LAT = 38.5816
 DEFAULT_OVERVIEW_MAP_LON = -121.4944

@@ -53,7 +53,6 @@ try:
         overview_map_header_children,
     )
     from mar_dss.app.components.water_source_tab import (
-        build_water_source_location_map_figure,
         create_location_map,
         water_source_site_coordinates_summary_children,
     )
@@ -75,7 +74,6 @@ except ImportError:
         overview_map_header_children,
     )
     from ..components.water_source_tab import (
-        build_water_source_location_map_figure,
         create_location_map,
         water_source_site_coordinates_summary_children,
     )
