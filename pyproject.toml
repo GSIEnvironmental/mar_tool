@@ -84,7 +84,7 @@ test = [
   "pre-commit",
   "pytest",
   "pytest-cov",
-  "ruff",
+  "ruff==0.17.6",
   "tox-uv>=1.35.2",
   "ty",
   "ipdb",
