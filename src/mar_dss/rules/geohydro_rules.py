@@ -405,7 +405,6 @@ def check_topsoil_limiting(limiting_layer, k_min_vadose):
 
 
 def check_topsoil_removable(top_soil_limiting, strat_df):
-
     if top_soil_limiting:
         top_soil_thickness = strat_df["thickness"].values[0]
         return bool(top_soil_thickness < 6)
@@ -414,7 +413,6 @@ def check_topsoil_removable(top_soil_limiting, strat_df):
 
 
 def compute_min_gw_depth(limiting_layer, strat_df, d_gw_min, max_mar_storage_depth):
-
     if limiting_layer is None:
         return None  # irrelevant for confined aquifer
     d_gw_min = float(d_gw_min)
@@ -447,7 +445,6 @@ def compute_spread_area(
     op_gw_depth,
     top_soil_removable,
 ):
-
     if top_soil_removable is None:
         # None means irrelevant, False means not removable, True means removable
         pass

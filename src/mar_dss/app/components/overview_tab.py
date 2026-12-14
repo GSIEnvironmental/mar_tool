@@ -474,21 +474,30 @@ def create_location_map_section():
                         options=[
                             {
                                 "label": html.Span(
-                                    ["Project Location ", html.Span("\u25cf", style={"color": "#dc3545", "fontSize": "1.1rem"})],
+                                    [
+                                        "Project Location ",
+                                        html.Span("\u25cf", style={"color": "#dc3545", "fontSize": "1.1rem"}),
+                                    ],
                                     className="d-inline-flex align-items-center",
                                 ),
                                 "value": "project_location",
                             },
                             {
                                 "label": html.Span(
-                                    ["Source Site ", html.Span("\u25cf", style={"color": "#fd7e14", "fontSize": "1.1rem"})],
+                                    [
+                                        "Source Site ",
+                                        html.Span("\u25cf", style={"color": "#fd7e14", "fontSize": "1.1rem"}),
+                                    ],
                                     className="d-inline-flex align-items-center",
                                 ),
                                 "value": "source_site",
                             },
                             {
                                 "label": html.Span(
-                                    ["Recharge Site ", html.Span("\u25cf", style={"color": "#0d6efd", "fontSize": "1.1rem"})],
+                                    [
+                                        "Recharge Site ",
+                                        html.Span("\u25cf", style={"color": "#0d6efd", "fontSize": "1.1rem"}),
+                                    ],
                                     className="d-inline-flex align-items-center",
                                 ),
                                 "value": "recharge_site",

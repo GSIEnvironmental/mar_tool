@@ -1,4 +1,4 @@
-﻿"""
+"""
 Engineering Options tab component.
 """
 

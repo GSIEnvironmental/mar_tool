@@ -16,7 +16,6 @@ def concat(dh):
 
 
 def mirror(u, y_axis=True):
-
     u = [-1 * np.fliplr(u), u]
     u = np.concatenate(u, axis=1)
     u = [np.flipud(u), u]
@@ -108,7 +107,6 @@ def compute_mounding_grid(Lx, Ly, N, l, a, t, b, w, k, sy, h0):
 
 
 def compute_recharge_rate(x, y, t, del_h, spread_area, k, b, sy):
-
     v = 4 * t * k * b / sy
     l = np.sqrt(spread_area)
     a = l
@@ -138,7 +136,6 @@ def compute_recharge_rate(x, y, t, del_h, spread_area, k, b, sy):
 
 
 def compute_recharge_mound(x, y, t, recharge_rate, spread_area, k, b, sy):
-
     v = 4 * t * k * b / sy
     l = np.sqrt(spread_area)
     a = l

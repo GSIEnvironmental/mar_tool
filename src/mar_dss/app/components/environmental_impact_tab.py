@@ -55,7 +55,6 @@ WQ_QUESTIONS = (
         "tooltip": "Source-water turbidity as a clogging and pretreatment indicator",
     },
     {
-
         "key": "vadose_impacted",
         "storage_key": "wq_vadose_impacted",
         "component_id": "env-wq-q3",
@@ -760,62 +759,62 @@ def create_water_quality_content():
                     [
                         dbc.Col(
                             [
-                            dbc.Card(
-                                [
-                                    dbc.CardHeader(
-                                        html.H6(
-                                            "Water Quality Screening",
-                                            className="mb-0 text-white fw-bold",
-                                            style={"fontSize": "0.95rem"},
+                                dbc.Card(
+                                    [
+                                        dbc.CardHeader(
+                                            html.H6(
+                                                "Water Quality Screening",
+                                                className="mb-0 text-white fw-bold",
+                                                style={"fontSize": "0.95rem"},
+                                            ),
+                                            className="bg-primary py-2",
                                         ),
-                                        className="bg-primary py-2",
-                                    ),
-                                    dbc.CardBody(question_blocks, className="p-3"),
-                                ],
-                                className="mb-3",
-                                style={"border-left": "4px solid #007bff"},
-                            ),
-                        ],
-                        width=12,
-                        lg=6,
-                        style={"padding-right": "10px"},
-                    ),
-                    dbc.Col(
-                        [
-                            html.Div(
-                                [
-                                    html.P(
-                                        "Water Quality Indicator",
-                                        className="text-center mb-2 fw-bold",
-                                        style={"fontSize": "1rem", "color": "#000"},
-                                    ),
-                                    html.Div(id="env-wq-color-scale"),
-                                ],
-                                className="mb-3",
-                            ),
-                            html.H6(
-                                "Recommendations",
-                                className="mt-2 mb-2 text-info",
-                                style={"fontSize": "0.95rem"},
-                            ),
-                            html.Ul(
-                                id="env-recommendations-list",
-                                className="list-group small",
-                                style={"fontSize": "0.8rem"},
-                            ),
-                            html.H6(
-                                "Potential Treatment Options",
-                                className="mt-2 mb-2 text-info",
-                                style={"fontSize": "0.95rem"},
-                            ),
-                            html.Div(id="env-treatment-summary-output", className="mb-2"),
-                        ],
-                        width=12,
-                        lg=6,
-                        style={"position": "sticky", "top": "20px", "align-self": "start"},
-                    ),
-                ],
-            ),
+                                        dbc.CardBody(question_blocks, className="p-3"),
+                                    ],
+                                    className="mb-3",
+                                    style={"border-left": "4px solid #007bff"},
+                                ),
+                            ],
+                            width=12,
+                            lg=6,
+                            style={"padding-right": "10px"},
+                        ),
+                        dbc.Col(
+                            [
+                                html.Div(
+                                    [
+                                        html.P(
+                                            "Water Quality Indicator",
+                                            className="text-center mb-2 fw-bold",
+                                            style={"fontSize": "1rem", "color": "#000"},
+                                        ),
+                                        html.Div(id="env-wq-color-scale"),
+                                    ],
+                                    className="mb-3",
+                                ),
+                                html.H6(
+                                    "Recommendations",
+                                    className="mt-2 mb-2 text-info",
+                                    style={"fontSize": "0.95rem"},
+                                ),
+                                html.Ul(
+                                    id="env-recommendations-list",
+                                    className="list-group small",
+                                    style={"fontSize": "0.8rem"},
+                                ),
+                                html.H6(
+                                    "Potential Treatment Options",
+                                    className="mt-2 mb-2 text-info",
+                                    style={"fontSize": "0.95rem"},
+                                ),
+                                html.Div(id="env-treatment-summary-output", className="mb-2"),
+                            ],
+                            width=12,
+                            lg=6,
+                            style={"position": "sticky", "top": "20px", "align-self": "start"},
+                        ),
+                    ],
+                ),
                 *question_tooltips,
                 dbc.Tooltip(
                     "Green: all No and turbidity <5 NTU. Yellow: Yes on Q1 or Q3 "

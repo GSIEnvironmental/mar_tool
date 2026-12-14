@@ -1826,7 +1826,10 @@ def create_groundwater_level_help_modal():
                                 ],
                                 className="mb-3",
                             ),
-                            html.Dt("Minimum Distance Between Ground Surface and Groundwater Level (ft)", className="fw-bold"),
+                            html.Dt(
+                                "Minimum Distance Between Ground Surface and Groundwater Level (ft)",
+                                className="fw-bold",
+                            ),
                             html.Dd(
                                 "Maximum vertical thickness of the vadose / storage zone you "
                                 "are willing (or allowed) to use for recharge above the water "
@@ -2004,7 +2007,9 @@ def _build_groundwater_level_tab():
                                                     html.Tr(
                                                         [
                                                             html.Th("Month", style={"width": "45%"}),
-                                                            html.Th("Groundwater Elevation (ft)", style={"width": "55%"}),
+                                                            html.Th(
+                                                                "Groundwater Elevation (ft)", style={"width": "55%"}
+                                                            ),
                                                         ],
                                                     ),
                                                 ],
