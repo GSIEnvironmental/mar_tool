@@ -35,7 +35,6 @@ _CONTEXT_KEYS = (
     "wq_source_turbidity",
     "wq_vadose_impacted",
     "wq_aquifer_anthropogenic",
-    "wq_aquifer_natural",
     "total_runoff_ft3",
     "design_events_per_month",
     "fraction_flow_capture",

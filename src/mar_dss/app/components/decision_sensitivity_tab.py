@@ -37,6 +37,7 @@ def create_decision_sensitivity_content():
                                 id="sensitivity-parameter-selector",
                                 placeholder="Select a parameter...",
                                 className="mb-3",
+                                searchable=False,
                             ),
                             dbc.Tooltip(
                                 "DSS input or derived quantity to vary while holding others fixed",

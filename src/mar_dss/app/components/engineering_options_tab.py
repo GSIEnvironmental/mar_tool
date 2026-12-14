@@ -1,4 +1,4 @@
-"""
+﻿"""
 Engineering Options tab component.
 """
 
@@ -129,19 +129,19 @@ def create_engineering_help_modals():
                     "every day.",
                     className="text-muted mb-3",
                 ),
-                html.H6("Design event flow", className="fw-bold mb-2"),
+                html.H6("Design event volume", className="fw-bold mb-2"),
                 html.P(
                     [
                         "This card uses the ",
-                        html.Strong("maximum monthly flow"),
-                        " from Water Source → Flow Estimates (ft³/month). You set "
+                        html.Strong("maximum monthly volume"),
+                        " from Water Source → Volume Estimates (ft³/month). You set "
                         "how many events that month’s water arrives in; each event "
-                        "is treated as a one-day design flow:",
+                        "is treated as a one-day design volume:",
                     ],
                     className="mb-2",
                 ),
                 html.Pre(
-                    "Q_month = max(monthly Flow Estimates)   [ft³/month]\n"
+                    "Q_month = max(monthly Volume Estimates)   [ft³/month]\n"
                     "N_events = Number of events per month   [user input]\n"
                     "Q_design (ft³/day) = Q_month / N_events\n"
                     "\n"
@@ -155,7 +155,7 @@ def create_engineering_help_modals():
                     className="small text-muted mb-3",
                 ),
                 html.H6(
-                    "Peak flow (triangular 24-hour hydrograph)",
+                    "Peak volume (triangular 24-hour hydrograph)",
                     className="fw-bold mb-2",
                 ),
                 html.P(
@@ -182,7 +182,7 @@ def create_engineering_help_modals():
                         html.Li(
                             [
                                 html.Strong("Fewer events (smaller N_events): "),
-                                "larger Q_design and V_day → larger peak flow → "
+                                "larger Q_design and V_day → larger peak volume → "
                                 "larger sediment traps, storage ponds, basins, and "
                                 "related O&M → ",
                                 html.Strong("higher capital, maintenance, and NPV"),
@@ -367,7 +367,7 @@ def create_engineering_help_modals():
                         ),
                         html.Li(
                             "Pond size also grows with Q_peak, so fewer design "
-                            "events (larger design flow) increase sediment-removal "
+                            "events (larger design volume) increase sediment-removal "
                             "cost when this option is Yes.",
                         ),
                     ],
@@ -558,17 +558,17 @@ def create_engineering_elements_content():
                                         _eng_card_title(
                                             "Design Metrics",
                                             "design-metrics",
-                                            "Help: design flow and peak equations",
+                                            "Help: design volume and peak equations",
                                         ),
                                         html.P(
-                                            "Design event flow = max monthly flow ÷ number of events (ft³/day)",
+                                            "Design event volume = max monthly volume ÷ number of events (ft³/day)",
                                             className="eng-hint",
                                         ),
                                         dbc.Row(
                                             [
                                                 dbc.Col(
                                                     [
-                                                        _eng_question("Maximum Monthly Flow (ft³/month)"),
+                                                        _eng_question("Maximum Monthly Volume (ft³/month)"),
                                                         _eng_metric(
                                                             "max-monthly-flow-display",
                                                             "0.0",
@@ -601,7 +601,7 @@ def create_engineering_elements_content():
                                                 ),
                                                 dbc.Col(
                                                     [
-                                                        _eng_question("Design Event Flow (ft³/day)"),
+                                                        _eng_question("Design Event Volume (ft³/day)"),
                                                         _eng_metric(
                                                             "design-event-flow-display",
                                                             "0.0",
@@ -829,18 +829,18 @@ def create_engineering_elements_content():
             className="g-3 align-items-start",
         ),
         dbc.Tooltip(
-            "Maximum of the twelve monthly Flow Estimates on the Water Source tab",
+            "Maximum of the twelve monthly Volume Estimates on the Water Source tab",
             target="max-monthly-flow-display",
             placement="top",
         ),
         dbc.Tooltip(
-            "How many events the maximum monthly flow is assumed to arrive in "
+            "How many events the maximum monthly volume is assumed to arrive in "
             "(e.g. 4 storms, or 30 for nearly uniform daily arrival)",
             target="design-events-per-month-input",
             placement="top",
         ),
         dbc.Tooltip(
-            "Max monthly flow ÷ number of events (design event flow in ft³/day)",
+            "Max monthly volume ÷ number of events (design event volume in ft³/day)",
             target="design-event-flow-display",
             placement="top",
         ),
@@ -887,7 +887,7 @@ def create_cost_content():
             [
                 html.P(
                     "Capital, annual maintenance, and 20-year net present value are "
-                    "built from Engineering settings and the design flow "
+                    "built from Engineering settings and the design volume "
                     "(Q_design → Q_peak / V_day). Costs are estimated for all three "
                     "recharge methods. Totals refresh when you open this Cost "
                     "Analysis tab so Engineering changes (e.g. conveyance method) "
@@ -924,7 +924,7 @@ def create_cost_content():
                             [
                                 html.Strong("Events per month: "),
                                 "fewer events → larger design event → higher "
-                                "volume/flow-based costs; more events → lower cost.",
+                                "volume-based costs; more events → lower cost.",
                             ],
                         ),
                         html.Li(

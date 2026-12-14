@@ -176,9 +176,9 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
         for tech, cost in treatments:
             df_data.append(
                 {
-                    "Question": risk,
+                    "Treatment Target": risk,
                     "Treatment Technology": tech,
-                    "Cost Scale": cost,
+                    "Potential Cost Impact": cost,
                 },
             )
 
@@ -200,7 +200,7 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
         "Moderate Study Cost": 3,
     }
     df["Sort_Order"] = df["Cost Scale"].apply(lambda x: cost_order.get(x, 10))
-    df = df.sort_values(by=["Sort_Order", "Question"]).drop(columns=["Sort_Order"])
+    df = df.sort_values(by=["Question", "Sort_Order"]).drop(columns=["Sort_Order"])
 
     children = []
     if recovered_water_note:
@@ -235,21 +235,8 @@ def setup_environmental_impact_callbacks(app):
     """Set up callbacks for the Environmental Impact tab."""
 
     @app.callback(
-        Output("treatment-cost-guidance-collapse", "is_open"),
-        Input("view-treatment-cost-guidance-check", "value"),
-        prevent_initial_call=True,
-    )
-    def toggle_treatment_cost_guidance(view_costs):
-        """Show or hide Treatment Cost Estimates when the view checkbox changes."""
-        checked = bool(view_costs)
-        dash_storage.set_data("view_treatment_cost_guidance", checked)
-        return checked
-
-    @app.callback(
         [
             Output("env-wq-color-scale", "children"),
-            Output("env-cost-gauge", "figure"),
-            Output("env-cost-details-output", "children"),
             Output("env-treatment-summary-output", "children"),
             Output("env-recommendations-list", "children"),
         ],
@@ -323,14 +310,6 @@ def setup_environmental_impact_callbacks(app):
                         "fontSize": "1.15rem",
                         "border": "1px solid #ced4da",
                     },
-                ),
-                html.Ul(
-                    [
-                        html.Li("Green: all No and turbidity <5 NTU"),
-                        html.Li("Yellow: Yes on question 1, 3, or 5 (or Unknown / elevated turbidity)"),
-                        html.Li("Red: Yes on question 4"),
-                    ],
-                    className="small text-muted mt-2 mb-0 ps-3",
                 ),
             ],
         )
@@ -412,15 +391,7 @@ def setup_environmental_impact_callbacks(app):
 
         # 5. Generate Cost Details Output (with two sections)
         cost_details_html = []
-        q4_or_q5_yes = answers.get("aquifer_anthropogenic") == WQ_YES or answers.get("aquifer_natural") == WQ_YES
-        recovered_water_note = html.Div(
-            [
-                html.Strong("Note: "),
-                "For Questions 4 and/or 5 answered Yes, the treatment cost estimates "
-                "below are for pumped (recovered) water, not for the recharge water.",
-            ],
-            className="alert alert-info mb-3 py-2 small",
-        )
+        q4_yes = answers.get("aquifer_anthropogenic") == WQ_YES
 
         # Section 1: Water Treatment Costs
         water_treatment_details = cost_details.get("water_treatment", [])
@@ -435,8 +406,6 @@ def setup_environmental_impact_callbacks(app):
                         className="font-weight-bold mt-3 mb-2 text-primary",
                     ),
                 )
-                if q4_or_q5_yes:
-                    cost_details_html.append(recovered_water_note)
                 cost_details_html.append(
                     html.P(
                         f"Total Water Treatment Cost: {_format_usd_per_ft3(water_treatment_cost_per_ft3)}",
@@ -545,7 +514,7 @@ def setup_environmental_impact_callbacks(app):
         # 6. Generate Treatment Summary Table
         treatment_summary_table = generate_required_treatment_summary(
             required_treatments_raw,
-            recovered_water_note=q4_or_q5_yes,
+            recovered_water_note=q4_yes,
         )
 
         # 7. Format Recommendations
@@ -573,8 +542,6 @@ def setup_environmental_impact_callbacks(app):
 
         return (
             color_scale_children,
-            cost_gauge_fig,
-            cost_details_html,
             treatment_summary_table,
             recommendations_list,
         )

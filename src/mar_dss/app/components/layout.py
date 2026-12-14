@@ -108,21 +108,35 @@ def _build_title_block() -> html.Div:
                     ),
                     dbc.Col(
                         [
-                            html.H1(
-                                "Managed Aquifer Recharge Tool",
-                                className="text-center mb-0",
-                                style={
-                                    "font-family": ("'Segoe UI', Tahoma, sans-serif"),
-                                    "font-size": "2.1rem",
-                                    "line-height": "1.1",
-                                    "font-weight": "700",
-                                    "color": "#2C3E50",
-                                    "background-color": "transparent",
-                                    "padding": "0px",
-                                    "border-radius": "8px",
-                                    "border": "none",
-                                    "vertical-align": "middle",
-                                },
+                            html.Div(
+                                [
+                                    html.H1(
+                                        "Managed Aquifer Recharge (MAR) Tool",
+                                        className="text-center mb-1",
+                                        style={
+                                            "font-family": ("'Segoe UI', Tahoma, sans-serif"),
+                                            "font-size": "2.1rem",
+                                            "line-height": "1.1",
+                                            "font-weight": "700",
+                                            "color": "#2C3E50",
+                                            "background-color": "transparent",
+                                            "padding": "0px",
+                                            "border-radius": "8px",
+                                            "border": "none",
+                                            "vertical-align": "middle",
+                                        },
+                                    ),
+                                    html.Div(
+                                        "A Pre-Feasibility Decision Support System",
+                                        className="text-center",
+                                        style={
+                                            "font-family": "'Segoe UI', Tahoma, sans-serif",
+                                            "font-size": "1rem",
+                                            "font-weight": "500",
+                                            "color": "#2C3E50",
+                                        },
+                                    ),
+                                ],
                             ),
                         ],
                         width=6,
