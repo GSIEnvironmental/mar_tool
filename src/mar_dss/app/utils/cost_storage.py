@@ -13,12 +13,12 @@ import pandas as pd
 
 # Calculator column names — must match CostCalculator DataFrame columns.
 CAPITAL_COST_TOTAL_KEYS = (
-    "Spreading Pond Cost ($)",
+    "Surface Recharge Pond Cost ($)",
     "Injection Wells Cost ($)",
     "Dry Wells Cost ($)",
 )
 MAINTENANCE_COST_TOTAL_KEYS = (
-    "Spreading Pond Maintenance Cost ($)",
+    "Surface Recharge Pond Maintenance Cost ($)",
     "Injection Wells Maintenance Cost ($)",
     "Dry Wells Maintenance Cost ($)",
 )
@@ -52,7 +52,16 @@ def coerce_storage_cost_totals(raw, ordered_columns):
         return raw
 
     if isinstance(raw, dict):
-        out = {c: raw.get(c) for c in cols}
+        legacy_aliases = {
+            "Surface Recharge Pond Cost ($)": "Spreading Pond Cost ($)",
+            "Surface Recharge Pond Maintenance Cost ($)": "Spreading Pond Maintenance Cost ($)",
+        }
+        out = {}
+        for c in cols:
+            legacy = legacy_aliases.get(c)
+            out[c] = raw.get(c)
+            if out[c] is None and legacy:
+                out[c] = raw.get(legacy)
         for i, c in enumerate(cols):
             v = out[c]
             if v is None or (isinstance(v, float) and pd.isna(v)):

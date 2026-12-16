@@ -24,30 +24,30 @@ from mar_dss.app.utils.cost_storage import (
 logger = logging.getLogger(__name__)
 
 _NPV_VALUE_COLS = (
-    "Spreading Pond Net Present Value ($)",
+    "Surface Recharge Pond Net Present Value ($)",
     "Injection Wells Net Present Value ($)",
     "Dry Wells Net Present Value ($)",
 )
 
-# Model recharge volumes are computed in ft³/yr; convert to acre-ft for $/acre-ft metrics.
+# Model recharge volumes are computed in ft³/yr; convert to acre-ft for $/acre-ft/yr metrics.
 _FT3_PER_ACRE_FT = 43560.0
 
 MAR_ENGINEERING_OPTIONS = ("Surface Recharge", "Injection Well", "Dry Well")
 
 _OPTION_TO_CAPITAL_COL = {
-    "Surface Recharge": "Spreading Pond Cost ($)",
+    "Surface Recharge": "Surface Recharge Pond Cost ($)",
     "Injection Well": "Injection Wells Cost ($)",
     "Dry Well": "Dry Wells Cost ($)",
 }
 
 _OPTION_TO_MAINTENANCE_COL = {
-    "Surface Recharge": "Spreading Pond Maintenance Cost ($)",
+    "Surface Recharge": "Surface Recharge Pond Maintenance Cost ($)",
     "Injection Well": "Injection Wells Maintenance Cost ($)",
     "Dry Well": "Dry Wells Maintenance Cost ($)",
 }
 
 _OPTION_TO_NPV_COL = {
-    "Surface Recharge": "Spreading Pond Net Present Value ($)",
+    "Surface Recharge": "Surface Recharge Pond Net Present Value ($)",
     "Injection Well": "Injection Wells Net Present Value ($)",
     "Dry Well": "Dry Wells Net Present Value ($)",
 }
@@ -89,15 +89,35 @@ def _annual_recharged_volume_acre_ft(option_name):
     return vol / _FT3_PER_ACRE_FT
 
 
+def _format_plain_two_sig_figs(val):
+    """Format a number at two significant figures without losing decimal precision."""
+    try:
+        number = float(val)
+    except (TypeError, ValueError):
+        return "—"
+    if not math.isfinite(number) or number < 0:
+        return "—"
+    if number == 0:
+        return "0"
+    rounded = float(format(number, ".2g"))
+    if abs(rounded) >= 1000:
+        return f"{rounded:,.0f}"
+    if abs(rounded) >= 1:
+        return format(rounded, "g")
+    return format(rounded, ".2g")
+
+
 def _format_currency(val):
     """Format a dollar amount for compact display."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
+    if val >= 1e9:
+        return f"${float(format(val / 1e9, '.2g')):,}B"
     if val >= 1e6:
-        return f"${val / 1e6:.2f}M"
+        return f"${float(format(val / 1e6, '.2g')):,}M"
     if val >= 1e3:
-        return f"${val / 1e3:.0f}K"
-    return f"${val:,.0f}"
+        return f"${float(format(val / 1e3, '.2g')):,}K"
+    return f"${float(format(val, '.2g')):,.0f}"
 
 
 # Feasibility Summary cost uncertainty band (−20% / +50%)
@@ -135,11 +155,10 @@ def _format_currency_range(val):
 
 
 def _format_per_acre_ft(val):
-    """Format a cost per acre-ft value (nearest $100)."""
+    """Format a cost per acre-ft value to two significant figures."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
-    rounded = round(val / 100.0) * 100.0
-    return f"${rounded:,.0f}/acre-ft"
+    return f"${_format_plain_two_sig_figs(val)}/acre-ft/yr"
 
 
 def _round_to_nearest(val, step):
@@ -148,31 +167,21 @@ def _round_to_nearest(val, step):
 
 
 def _format_per_acre_ft_range(val):
-    """Format a unit cost as a low–high range (−20% to +50%), nearest $100.
-
-    When both ends round to the same $100 bucket (common for O&M near
-    ~$60–$100/acre-ft), fall back to nearest $10 so the Class 5 band stays visible.
-    """
+    """Format a unit cost as a low–high range (−20% to +50%) at two significant figures."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
     low = val * _COST_RANGE_LOW_FACTOR
     high = val * _COST_RANGE_HIGH_FACTOR
-    low_r = _round_to_nearest(low, 100.0)
-    high_r = _round_to_nearest(high, 100.0)
-    # $100 steps collapse or go to $0 for small unit O&M — use $10 instead.
-    if low_r == high_r or low_r <= 0:
-        low_r = _round_to_nearest(low, 10.0)
-        high_r = _round_to_nearest(high, 10.0)
-    if low_r == high_r:
-        return f"${low:,.0f} – ${high:,.0f}/acre-ft"
-    return f"${low_r:,.0f} – ${high_r:,.0f}/acre-ft"
+    low_r = _format_plain_two_sig_figs(low)
+    high_r = _format_plain_two_sig_figs(high)
+    return f"${low_r} – ${high_r}/acre-ft/yr"
 
 
 def _format_volume_acre_ft(val):
-    """Format annual recharge volume in acre-ft/yr."""
+    """Format annual recharge volume in acre-ft/yr to two significant figures."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
-    return f"{val:,.1f} acre-ft/yr"
+    return f"{_format_plain_two_sig_figs(val)} acre-ft/yr"
 
 
 def _recharge_percentage(option_name):
@@ -205,10 +214,10 @@ def _recharge_percentage(option_name):
 
 
 def _format_recharge_percent(val):
-    """Format recharge share of source water as a percentage (capped at 100%)."""
+    """Format recharge share of source water as a percentage at two significant figures."""
     if val is None or not math.isfinite(val) or val < 0:
         return "—"
-    return f"{min(val, 100.0):.1f}%"
+    return f"{_format_plain_two_sig_figs(min(val, 100.0))}%"
 
 
 def _well_counts_from_graph():
@@ -409,7 +418,7 @@ def _build_engineering_options_summary(categorized_data):
                                     highlight=True,
                                 ),
                                 _option_metric_row(
-                                    "Recharge %",
+                                    "Recharge Efficiency",
                                     ("N/A" if not_feasible else _format_recharge_percent(econ.get("recharge_pct"))),
                                 ),
                                 *(
@@ -468,7 +477,14 @@ def _normalize_net_val_dict(raw):
     if raw is None:
         return {}
     if isinstance(raw, dict):
-        return dict(raw)
+        normalized = dict(raw)
+        legacy_aliases = {
+            "Surface Recharge Pond Net Present Value ($)": "Spreading Pond Net Present Value ($)",
+        }
+        for current, legacy in legacy_aliases.items():
+            if current not in normalized and legacy in normalized:
+                normalized[current] = normalized[legacy]
+        return normalized
     if isinstance(raw, pd.Series):
         out = {}
         for c in _NPV_VALUE_COLS:
@@ -1191,19 +1207,19 @@ def _extract_cost_data():
 
     # Map cost column names to option names
     cost_column_mapping = {
-        "Spreading Pond Cost ($)": "Surface Recharge",
+        "Surface Recharge Pond Cost ($)": "Surface Recharge",
         "Injection Wells Cost ($)": "Injection Well",
         "Dry Wells Cost ($)": "Dry Well",
     }
 
     maintenance_column_mapping = {
-        "Spreading Pond Maintenance Cost ($)": "Surface Recharge",
+        "Surface Recharge Pond Maintenance Cost ($)": "Surface Recharge",
         "Injection Wells Maintenance Cost ($)": "Injection Well",
         "Dry Wells Maintenance Cost ($)": "Dry Well",
     }
 
     npv_column_mapping = {
-        "Spreading Pond Net Present Value ($)": "Surface Recharge",
+        "Surface Recharge Pond Net Present Value ($)": "Surface Recharge",
         "Injection Wells Net Present Value ($)": "Injection Well",
         "Dry Wells Net Present Value ($)": "Dry Well",
     }
@@ -1298,7 +1314,7 @@ def _create_empty_cost_charts(message=None):
 
     empty_maintenance_fig = go.Figure()
     empty_maintenance_fig.update_layout(
-        title="Annual Maintenance Cost",
+        title="Annual O&M Cost",
         template="plotly_white",
         height=350,
         xaxis_title=msg,
@@ -1335,7 +1351,7 @@ def _create_cost_comparison_charts(categorized_data=None):
         option_names, capital_costs, maintenance_costs, npv_values = map(list, zip(*filtered, strict=True))
 
     capital_fig = _create_cost_chart(option_names, capital_costs, "Capital Cost", "#007bff")
-    maintenance_fig = _create_cost_chart(option_names, maintenance_costs, "Annual Maintenance Cost", "#28a745")
+    maintenance_fig = _create_cost_chart(option_names, maintenance_costs, "Annual O&M Cost", "#28a745")
     npv_fig = _create_cost_chart(option_names, npv_values, "20-Year Net Present Value", "#ffc107")
 
     return capital_fig, maintenance_fig, npv_fig
@@ -1702,7 +1718,7 @@ def _create_spider_plots(dss_results, categorized_data):
                         f"{category}\n"
                         f'<span style="color:{style["color"]};">{score:.0f}%</span> '
                         f'<span style="color:#495057;">'
-                        f"\n(${cost_per_acre_ft_val:,.1f}/acre-ft)"
+                        f"\n(${cost_per_acre_ft_val:,.1f}/acre-ft/yr)"
                         f"</span>"
                     )
                 else:

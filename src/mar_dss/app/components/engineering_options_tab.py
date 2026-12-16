@@ -649,7 +649,7 @@ def create_engineering_elements_content():
                                             id="conveyance-method-radio",
                                             className="eng-radio-stack",
                                         ),
-                                        _eng_question("Conveyance Distance (Source → Recharge Site)"),
+                                        _eng_question("Conveyance Distance in Miles (Source → Recharge Site)"),
                                         dbc.Input(
                                             type="number",
                                             id="conveyance-distance-miles-input",
@@ -664,6 +664,13 @@ def create_engineering_elements_content():
                                             children="—",
                                             className="eng-hint d-block mb-1",
                                         ),
+                                        html.Small(
+                                            "Auto populated with the straight-line distance "
+                                            "between the source and recharge locations "
+                                            "specified on the Water Source tab. Can be "
+                                            "overwritten.",
+                                            className="eng-hint d-block mb-1",
+                                        ),
                                         dbc.Button(
                                             "Reset from Water Source",
                                             id="conveyance-distance-reset-btn",
@@ -671,13 +678,6 @@ def create_engineering_elements_content():
                                             outline=True,
                                             size="sm",
                                             className="mb-1",
-                                        ),
-                                        html.Small(
-                                            "Auto populated with the straight-line distance "
-                                            "between the source and recharge locations "
-                                            "specified on the Water Source tab. Can be "
-                                            "overwritten.",
-                                            className="eng-hint mb-0",
                                         ),
                                     ],
                                     className="eng-section",
@@ -770,14 +770,15 @@ def create_engineering_elements_content():
                                             "Help: surface, dry wells, injection wells",
                                         ),
                                         _eng_question(
-                                            "Cost for the following recharge engineering options will be estimated",
+                                            "Select which recharge methods you would like to evaluate.",
                                         ),
                                         dbc.Checklist(
                                             options=[
                                                 {
                                                     "label": (
-                                                        "Surface Recharge Methods "
-                                                        "(e.g., Infiltration Basin, Ag MAR, Flood MAR)"
+                                                        "Surface or Shallow Subsurface Recharge Methods "
+                                                        "(e.g., Infiltration Basin, Ag MAR, Flood MAR, Infiltration "
+                                                        "Gallery, Sublaterals, Reverse Tile Drains)"
                                                     ),
                                                     "value": "infiltration_basin",
                                                     "disabled": True,
@@ -886,7 +887,7 @@ def create_cost_content():
             "Cost Summary Help",
             [
                 html.P(
-                    "Capital, annual maintenance, and 20-year net present value are "
+                    "Capital, annual O&M, and 20-year net present value are "
                     "built from Engineering settings and the design volume "
                     "(Q_design → Q_peak / V_day). Costs are estimated for all three "
                     "recharge methods. Totals refresh when you open this Cost "
@@ -904,7 +905,7 @@ def create_cost_content():
                         ),
                         html.Li(
                             [
-                                html.Strong("Annual Maintenance: "),
+                                html.Strong("Annual O&M: "),
                                 "5% of each option's Capital Total Cost.",
                             ],
                         ),
@@ -1004,7 +1005,7 @@ def create_cost_content():
                     title_color="#14555c",
                 ),
                 _cost_summary_metric_card(
-                    title="Annual Maintenance",
+                    title="Annual O&M",
                     display_id="annual-maintenance-cost-display",
                     accent="#3d5a80",
                     background="#e8eef6",
@@ -1029,6 +1030,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "Capital Cost Table",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1036,9 +1042,10 @@ def create_cost_content():
                                             id="capital-cost-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),
@@ -1049,6 +1056,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "Maintenance Cost Table",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1056,9 +1068,10 @@ def create_cost_content():
                                             id="maintenance-cost-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),
@@ -1069,6 +1082,11 @@ def create_cost_content():
                     children=[
                         dbc.Card(
                             [
+                                dbc.CardHeader(
+                                    "20-Year Net Present Value",
+                                    className="fw-bold text-white py-2",
+                                    style={"backgroundColor": "#1e3a5f", "fontSize": "1rem"},
+                                ),
                                 dbc.CardBody(
                                     [
                                         html.P(
@@ -1076,9 +1094,10 @@ def create_cost_content():
                                             id="npv-table-content",
                                         ),
                                     ],
+                                    style={"padding": "0.5rem 0.75rem"},
                                 ),
                             ],
-                            className="mb-4",
+                            className="shadow-sm mb-4",
                         ),
                     ],
                 ),

@@ -76,6 +76,7 @@ def _spider_performance_help_modal():
                             ),
                         ],
                         className="mb-3",
+                        style={"maxWidth": "100%", "overflowWrap": "anywhere", "whiteSpace": "normal"},
                     ),
                     html.H6("What each score means", className="fw-bold mb-2"),
                     html.Ul(
@@ -89,6 +90,7 @@ def _spider_performance_help_modal():
                                     "(acceptable = 10 … reject = 0). Hard hydrogeologic "
                                     "failure forces this score to 0%.",
                                 ],
+                                style={"overflowWrap": "anywhere", "whiteSpace": "normal"},
                             ),
                             html.Li(
                                 [
@@ -97,6 +99,7 @@ def _spider_performance_help_modal():
                                     "(environmental) soft constraints and benefits "
                                     "(0–100%).",
                                 ],
+                                style={"overflowWrap": "anywhere", "whiteSpace": "normal"},
                             ),
                             html.Li(
                                 [
@@ -106,6 +109,7 @@ def _spider_performance_help_modal():
                                     "score 100 × (minimum cost ÷ this option’s cost). "
                                     "Lower cost → higher efficiency.",
                                 ],
+                                style={"overflowWrap": "anywhere", "whiteSpace": "normal"},
                             ),
                             html.Li(
                                 [
@@ -115,9 +119,11 @@ def _spider_performance_help_modal():
                                     "The lowest $/acre-ft among feasible options is 100%. "
                                     "The label may also show the absolute $/acre-ft.",
                                 ],
+                                style={"overflowWrap": "anywhere", "whiteSpace": "normal"},
                             ),
                         ],
                         className="mb-3",
+                        style={"maxWidth": "100%", "overflowWrap": "anywhere", "whiteSpace": "normal"},
                     ),
                     html.H6("Key equations", className="fw-bold mb-2"),
                     html.Pre(
@@ -129,8 +135,10 @@ def _spider_performance_help_modal():
                         "  Efficiency = 100 × (min_feasible_value / this_value)\n"
                         "  (clamped to 0–100; infeasible options → 0)",
                         className="bg-light border rounded p-2 small mb-0",
+                        style={"maxWidth": "100%", "overflowWrap": "anywhere", "whiteSpace": "pre-wrap"},
                     ),
                 ],
+                style={"maxWidth": "100%", "overflowX": "hidden", "overflowWrap": "anywhere", "whiteSpace": "normal"},
             ),
             dbc.ModalFooter(
                 dbc.Button(
@@ -761,7 +769,7 @@ def create_feasibilities_content():
                 placement="top",
             ),
             dbc.Tooltip(
-                "Annual maintenance cost comparison across options",
+                "Annual O&M cost comparison across options",
                 target="maintenance-cost-chart",
                 placement="top",
             ),

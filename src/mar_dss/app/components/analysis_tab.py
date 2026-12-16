@@ -61,7 +61,7 @@ def create_analysis_tab_content():
                         **_subtab_styles(1),
                     ),
                     dbc.Tab(
-                        label="(7.3) Decision Interpretation",
+                        label="(7.3) Analysis Details",
                         id=tab_nav_id("analysis-decision-interpretation"),
                         tab_id="analysis-decision-interpretation",
                         children=[

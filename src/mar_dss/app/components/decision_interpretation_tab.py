@@ -30,19 +30,19 @@ def _title_case_label(text):
 
 
 _OPTION_TO_CAPITAL_COL = {
-    "Surface Recharge": "Spreading Pond Cost ($)",
+    "Surface Recharge": "Surface Recharge Pond Cost ($)",
     "Injection Well": "Injection Wells Cost ($)",
     "Dry Well": "Dry Wells Cost ($)",
 }
 
 _OPTION_TO_MAINTENANCE_COL = {
-    "Surface Recharge": "Spreading Pond Maintenance Cost ($)",
+    "Surface Recharge": "Surface Recharge Pond Maintenance Cost ($)",
     "Injection Well": "Injection Wells Maintenance Cost ($)",
     "Dry Well": "Dry Wells Maintenance Cost ($)",
 }
 
 _OPTION_TO_NPV_COL = {
-    "Surface Recharge": "Spreading Pond Net Present Value ($)",
+    "Surface Recharge": "Surface Recharge Pond Net Present Value ($)",
     "Injection Well": "Injection Wells Net Present Value ($)",
     "Dry Well": "Dry Wells Net Present Value ($)",
 }
@@ -362,7 +362,7 @@ def _npv_dict_from_storage():
 
 
 def _option_cost_totals(option_name):
-    """Return capital, annual maintenance, and NPV for an option (raw dollars)."""
+    """Return capital, annual O&M, and NPV for an option (raw dollars)."""
     capital = coerce_storage_cost_totals(dash_storage.get_data("capital_cost_num"), CAPITAL_COST_TOTAL_KEYS)
     maintenance = coerce_storage_cost_totals(dash_storage.get_data("maintenance_cost_num"), MAINTENANCE_COST_TOTAL_KEYS)
     npv_dict = _npv_dict_from_storage()
@@ -404,7 +404,7 @@ def _cost_section_body(option_name, legacy_cost, not_feasible=False):
         return html.Div(
             [
                 _cost_line("Capital Cost (Total)", "N/A", emphasize=True),
-                _cost_line("Annual Maintenance Cost", "N/A"),
+                _cost_line("Annual O&M Cost", "N/A"),
                 _cost_line("20-Year Net Present Value", "N/A"),
             ],
             className="di-cost-block",
@@ -422,7 +422,7 @@ def _cost_section_body(option_name, legacy_cost, not_feasible=False):
                     emphasize=True,
                 ),
                 _cost_line(
-                    "Annual Maintenance Cost",
+                    "Annual O&M Cost",
                     _format_usd_nearest_thousand(maintenance),
                 ),
                 _cost_line(

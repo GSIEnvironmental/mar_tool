@@ -666,7 +666,7 @@ class CostCalculator:
         # rows that do not apply to that recharge option (do not mutate Unit Cost $).
         line_cost = df["Unit Cost $"] * df["Number of Units"]
         method_exclude = {
-            "Spreading Pond": [
+            "Surface Recharge Pond": [
                 irow_dry_well,
                 irow_injection_wells,
                 irow_dist_piping_injection,
@@ -684,7 +684,7 @@ class CostCalculator:
             ],
         }
 
-        for recharge_method in ["Spreading Pond", "Injection Wells", "Dry Wells"]:
+        for recharge_method in ["Surface Recharge Pond", "Injection Wells", "Dry Wells"]:
             name = recharge_method + " Cost ($)"
             col = line_cost.copy()
             for i_ex in method_exclude[recharge_method]:
@@ -733,7 +733,7 @@ class CostCalculator:
             maint_fraction,
             1.0,
         ]
-        for recharge_method in ["Spreading Pond", "Injection Wells", "Dry Wells"]:
+        for recharge_method in ["Surface Recharge Pond", "Injection Wells", "Dry Wells"]:
             name = recharge_method + " Maintenance Cost ($)"
             cap_col = recharge_method + " Cost ($)"
             try:
@@ -754,7 +754,7 @@ class CostCalculator:
         df = pd.DataFrame()
         df.index = range(1, 21)
         df.index.name = "Year"
-        for recharge_method in ["Spreading Pond", "Injection Wells", "Dry Wells"]:
+        for recharge_method in ["Surface Recharge Pond", "Injection Wells", "Dry Wells"]:
             name1 = recharge_method + " Cost ($)"
             capital_cost = self.capital_costs_calculations.loc["Capital Total Cost", name1]
             name2 = recharge_method + " Maintenance Cost ($)"
