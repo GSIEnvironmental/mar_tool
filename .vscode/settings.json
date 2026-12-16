@@ -17,5 +17,7 @@
     "ruff.path": [
         "${workspaceFolder}/.venv/Scripts/ruff.exe"
     ],
-    "ruff.nativeServer": "on"
+    "ruff.nativeServer": "on",
+    "python-envs.defaultEnvManager": "ms-python.python:conda",
+    "python-envs.defaultPackageManager": "ms-python.python:conda"
 }
