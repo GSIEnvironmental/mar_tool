@@ -197,5 +197,4 @@ def main(port: int = 8050, open_browser: bool = True):
 
 
 if __name__ == "__main__":
-    # Jamie testing
     main()

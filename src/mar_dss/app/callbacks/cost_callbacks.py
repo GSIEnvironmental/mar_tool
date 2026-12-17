@@ -937,8 +937,6 @@ def _build_npv_panel(npv_df, not_feasible_options):
                 y=yvals,
                 name=col.replace(" Net Present Value ($)", ""),
                 marker_color=colors[i % len(colors)],
-                text=[f"${_parse_cost_float(v):,.0f}" for v in yvals],
-                textposition="outside",
                 hovertemplate="Year: %{x}<br>" + col + ": $%{y:,.0f}<extra></extra>",
             ),
         )
