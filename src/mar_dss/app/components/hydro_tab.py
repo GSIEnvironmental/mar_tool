@@ -1815,7 +1815,7 @@ def create_groundwater_level_help_modal():
                     html.H6("Parameters", className="fw-bold mb-2"),
                     html.Dl(
                         [
-                            html.Dt("Ground Surface Elevation (ft)", className="fw-bold"),
+                            html.Dt("Approximate Ground Surface Elevation (ft) of Recharge Site", className="fw-bold"),
                             html.Dd(
                                 [
                                     "Absolute elevation of the land surface at the site (same "
@@ -2022,7 +2022,7 @@ def _build_groundwater_level_tab():
                                         responsive=True,
                                         className="mb-1 excel-cell-table",
                                     ),
-                                    build_table_legend(compact=True),
+                                    build_table_legend(compact=True, include_calculated=False),
                                 ],
                                 width=6,
                             ),

@@ -1001,14 +1001,25 @@ def _create_optional_runoff_calculations_card():
     water_source = dash_storage.get_data("water_source") or "surface_water_sources"
     show_warning = water_source not in RUNOFF_RELEVANT_WATER_SOURCES
     view_runoff = bool(dash_storage.get_data("view_runoff_calculator"))
-    card = dbc.Card(
+    # Same layout as Tab 3's "View Optional Recharge Mound Outputs" card: the
+    # checkbox is the header in the blue bar and only the body collapses.
+    return dbc.Card(
         [
             dbc.CardHeader(
                 html.Div(
                     [
-                        html.Span(
-                            "Optional Runoff Calculations",
-                            className="fw-bold",
+                        html.Div(
+                            [
+                                dbc.Checkbox(
+                                    id="view-runoff-calculator-check",
+                                    label=html.Strong("View Optional Runoff Calculations"),
+                                    value=view_runoff,
+                                    className="mb-0 text-white collapse-toggle-check",
+                                    input_class_name="me-1",
+                                    label_class_name="text-white mb-0",
+                                ),
+                            ],
+                            className="d-flex align-items-center flex-wrap gap-2",
                         ),
                         html.Button(
                             "?",
@@ -1022,92 +1033,77 @@ def _create_optional_runoff_calculations_card():
                 ),
                 className="bg-primary text-white py-2",
             ),
-            dbc.CardBody(
-                [
-                    create_optional_runoff_calculations_help_modal(),
-                    html.Div(
-                        id="optional-runoff-water-source-warning",
-                        children=(
-                            dbc.Alert(
-                                RUNOFF_CALCULATOR_SOURCE_WARNING,
-                                color="warning",
-                                className="mb-3",
-                            )
-                            if show_warning
-                            else []
-                        ),
-                    ),
-                    html.Div(
-                        [
-                            dbc.Tabs(
-                                [
-                                    dbc.Tab(
-                                        label="Runoff Calculator",
-                                        id=tab_nav_id("curve-number"),
-                                        tab_id="curve-number",
-                                        children=create_curve_number_tab(),
-                                        label_style={
-                                            "color": "#ffffff",
-                                            "fontWeight": "bold",
-                                            "backgroundColor": "#28a745",
-                                            "border": "1px solid #28a745",
-                                        },
-                                        active_label_style={
-                                            "color": "#ffffff",
-                                            "backgroundColor": "#1e7e34",
-                                            "border": "1px solid #1e7e34",
-                                        },
-                                    ),
-                                    dbc.Tab(
-                                        label="Watershed Information",
-                                        id=tab_nav_id("runoff-calculator"),
-                                        tab_id="runoff-calculator",
-                                        children=create_runoff_calculator_tab(),
-                                        label_style={
-                                            "color": "#ffffff",
-                                            "fontWeight": "bold",
-                                            "backgroundColor": "#dc3545",
-                                            "border": "1px solid #dc3545",
-                                        },
-                                        active_label_style={
-                                            "color": "#ffffff",
-                                            "backgroundColor": "#a71e2a",
-                                            "border": "1px solid #a71e2a",
-                                        },
-                                    ),
-                                ],
-                                id="optional-runoff-tabs",
-                                active_tab="curve-number",
-                            ),
-                            tab_tooltip(
-                                "curve-number",
-                                "Composite curve number and impervious cover runoff calculations",
-                            ),
-                            tab_tooltip(
-                                "runoff-calculator",
-                                "Watershed map, rainfall data, and runoff results for the site",
-                            ),
-                        ],
-                    ),
-                ],
-                className="p-2",
-            ),
-        ],
-        className="mb-3",
-    )
-    return html.Div(
-        [
-            dbc.Checkbox(
-                id="view-runoff-calculator-check",
-                label=html.Strong(
-                    "Runoff Calculator (Optional)",
-                    style={"color": "#212529"},
-                ),
-                value=view_runoff,
-                className="mb-2 collapse-toggle-check label-dark-grey",
-            ),
+            create_optional_runoff_calculations_help_modal(),
             dbc.Collapse(
-                card,
+                dbc.CardBody(
+                    [
+                        html.Div(
+                            id="optional-runoff-water-source-warning",
+                            children=(
+                                dbc.Alert(
+                                    RUNOFF_CALCULATOR_SOURCE_WARNING,
+                                    color="warning",
+                                    className="mb-3",
+                                )
+                                if show_warning
+                                else []
+                            ),
+                        ),
+                        html.Div(
+                            [
+                                dbc.Tabs(
+                                    [
+                                        dbc.Tab(
+                                            label="Runoff Calculator",
+                                            id=tab_nav_id("curve-number"),
+                                            tab_id="curve-number",
+                                            children=create_curve_number_tab(),
+                                            label_style={
+                                                "color": "#ffffff",
+                                                "fontWeight": "bold",
+                                                "backgroundColor": "#28a745",
+                                                "border": "1px solid #28a745",
+                                            },
+                                            active_label_style={
+                                                "color": "#ffffff",
+                                                "backgroundColor": "#1e7e34",
+                                                "border": "1px solid #1e7e34",
+                                            },
+                                        ),
+                                        dbc.Tab(
+                                            label="Watershed Information",
+                                            id=tab_nav_id("runoff-calculator"),
+                                            tab_id="runoff-calculator",
+                                            children=create_runoff_calculator_tab(),
+                                            label_style={
+                                                "color": "#ffffff",
+                                                "fontWeight": "bold",
+                                                "backgroundColor": "#dc3545",
+                                                "border": "1px solid #dc3545",
+                                            },
+                                            active_label_style={
+                                                "color": "#ffffff",
+                                                "backgroundColor": "#a71e2a",
+                                                "border": "1px solid #a71e2a",
+                                            },
+                                        ),
+                                    ],
+                                    id="optional-runoff-tabs",
+                                    active_tab="curve-number",
+                                ),
+                                tab_tooltip(
+                                    "curve-number",
+                                    "Composite curve number and impervious cover runoff calculations",
+                                ),
+                                tab_tooltip(
+                                    "runoff-calculator",
+                                    "Watershed map, rainfall data, and runoff results for the site",
+                                ),
+                            ],
+                        ),
+                    ],
+                    className="p-2",
+                ),
                 id="optional-runoff-calculations-collapse",
                 is_open=view_runoff,
             ),

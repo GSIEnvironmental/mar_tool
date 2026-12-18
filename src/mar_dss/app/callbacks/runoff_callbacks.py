@@ -42,10 +42,12 @@ logger = logging.getLogger(__name__)
 
 
 try:
+    from mar_dss.app.components.overview_tab import DEFAULT_OVERVIEW_MAP_LAT, DEFAULT_OVERVIEW_MAP_LON
     from mar_dss.app.components.runoff_calculator_tab import (
         _project_location_map_center,
     )
 except ImportError:
+    from ..components.overview_tab import DEFAULT_OVERVIEW_MAP_LAT, DEFAULT_OVERVIEW_MAP_LON
     from ..components.runoff_calculator_tab import (
         _project_location_map_center,
     )
@@ -1497,17 +1499,17 @@ def setup_runoff_callbacks(app):
             # Initial load - get saved value or use default, and save it
             latitude = dash_storage.get_data("runoff_single_storm_latitude")
             if latitude is None:
-                latitude = 38.5816  # Default value
+                latitude = DEFAULT_OVERVIEW_MAP_LAT  # Default value
             else:
                 try:
                     latitude = float(latitude)
                 except (ValueError, TypeError):
-                    latitude = 38.5816
+                    latitude = DEFAULT_OVERVIEW_MAP_LAT
             dash_storage.set_data("runoff_single_storm_latitude", latitude)
             return latitude
 
         # Get the current value from the input
-        current_value = value if value is not None else 38.5816
+        current_value = value if value is not None else DEFAULT_OVERVIEW_MAP_LAT
 
         # Determine which trigger caused the callback
         trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
@@ -1542,17 +1544,17 @@ def setup_runoff_callbacks(app):
             # Initial load - get saved value or use default, and save it
             longitude = dash_storage.get_data("runoff_single_storm_longitude")
             if longitude is None:
-                longitude = -121.4944  # Default value
+                longitude = DEFAULT_OVERVIEW_MAP_LON  # Default value
             else:
                 try:
                     longitude = float(longitude)
                 except (ValueError, TypeError):
-                    longitude = -121.4944
+                    longitude = DEFAULT_OVERVIEW_MAP_LON
             dash_storage.set_data("runoff_single_storm_longitude", longitude)
             return longitude
 
         # Get the current value from the input
-        current_value = value if value is not None else -121.4944
+        current_value = value if value is not None else DEFAULT_OVERVIEW_MAP_LON
 
         # Determine which trigger caused the callback
         trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]

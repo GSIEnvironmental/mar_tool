@@ -26,8 +26,10 @@ except ImportError:
     from ..utils.project_file_path import format_project_path
     from .water_source_tab import create_location_map, water_source_site_coordinates_summary_children
 
-DEFAULT_OVERVIEW_MAP_LAT = 38.5816
-DEFAULT_OVERVIEW_MAP_LON = -121.4944
+# Default location when the dashboard is first opened: Yolo County, CA (county center).
+DEFAULT_PROJECT_LOCATION = "Yolo County, California, United States"
+DEFAULT_OVERVIEW_MAP_LAT = 38.6833
+DEFAULT_OVERVIEW_MAP_LON = -121.9000
 DEFAULT_OVERVIEW_MAP_ZOOM = 10
 DEFAULT_OVERVIEW_MAP_BASEMAP = "satellite-streets"
 
@@ -89,15 +91,27 @@ def _float_storage(key, default):
         return default
 
 
+def ensure_default_project_location():
+    """Seed Project Location with the default (Yolo County) if it has never been set.
+
+    Only ``None`` (a fresh session or new project) is seeded; an empty string from
+    an opened project is left alone.
+    """
+    if dash_storage.get_data("project_location") is None:
+        dash_storage.set_data("project_location", DEFAULT_PROJECT_LOCATION)
+    return dash_storage.get_data("project_location")
+
+
 def get_overview_map_header_text():
     """Card header line for the overview map (saved view or default)."""
+    ensure_default_project_location()
     label = dash_storage.get_data("overview_map_location_label")
     if label:
         return label
     project_location = normalize_stored_string(dash_storage.get_data("project_location"))
     if project_location:
         return f"Project Location — {project_location}"
-    return "Project Location — Set by clicking the map on the right"
+    return "Project Location — Set by clicking the map below"
 
 
 def overview_map_header_children(text=None):
@@ -261,7 +275,7 @@ def create_mar_purpose_section():
     else:
         analysis_date = datetime.now().strftime("%Y-%m-%d")
 
-    project_location = normalize_stored_string(dash_storage.get_data("project_location"))
+    project_location = normalize_stored_string(ensure_default_project_location())
     mar_purpose = dash_storage.get_data("mar_purpose") or ["secure_water_supply"]
     # Site description values (kept here so they live under this card)
     ground_slope = normalize_ground_slope(dash_storage.get_data("ground_surface_slope"))

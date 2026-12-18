@@ -1347,6 +1347,18 @@ def create_results_card():
 
 def create_curve_number_tab():
     """Create the content for the Runoff Calculator tab."""
+    # Imported here: overview_tab imports water_source_tab, which imports this module.
+    try:
+        from mar_dss.app.components.overview_tab import (
+            DEFAULT_OVERVIEW_MAP_LAT,
+            DEFAULT_OVERVIEW_MAP_LON,
+        )
+    except ImportError:
+        from ..components.overview_tab import (
+            DEFAULT_OVERVIEW_MAP_LAT,
+            DEFAULT_OVERVIEW_MAP_LON,
+        )
+
     return [
         html.P(
             "The runoff calculations was developed based on STORME-PFAS tool that was developed "
@@ -1481,7 +1493,7 @@ def create_curve_number_tab():
                                                         dbc.Input(
                                                             id="runoff-single-storm-latitude",
                                                             type="number",
-                                                            value=38.5816,
+                                                            value=DEFAULT_OVERVIEW_MAP_LAT,
                                                             debounce=True,
                                                             placeholder="Enter latitude",
                                                             className="mb-2",
@@ -1495,7 +1507,7 @@ def create_curve_number_tab():
                                                         dbc.Input(
                                                             id="runoff-single-storm-longitude",
                                                             type="number",
-                                                            value=-121.4944,
+                                                            value=DEFAULT_OVERVIEW_MAP_LON,
                                                             debounce=True,
                                                             placeholder="Enter longitude",
                                                             className="mb-2",

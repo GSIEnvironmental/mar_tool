@@ -126,6 +126,164 @@ def _initial_feasibility_error_alert(err: BaseException):
     )
 
 
+def _is_blank(value) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and math.isnan(value):
+        return True
+    return isinstance(value, str) and value.strip() == ""
+
+
+def _finite_float(value):
+    """Return *value* as a finite float, or None when it is not a number."""
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def _join_names(names) -> str:
+    names = list(names)
+    if len(names) <= 2:
+        return " and ".join(names)
+    return ", ".join(names[:-1]) + ", and " + names[-1]
+
+
+def initial_feasibility_input_problems(
+    strat_rows,
+    gw_rows,
+    gs_elev,
+    *,
+    visible_gw_values=None,
+    use_constant_gw=False,
+):
+    """List missing or incorrect Hydrogeologic Settings (3.1) inputs.
+
+    Returns ``(problems, warnings)``. *problems* make the screening result
+    meaningless, so the check is not run; *warnings* are shown with the results.
+    *visible_gw_values* are the values currently shown in the groundwater table
+    (a cleared cell keeps its old value in the store, so blanks are only visible here).
+    """
+    problems = []
+    warnings = []
+
+    # --- Stratigraphy table ---
+    rows = [r for r in (strat_rows or []) if isinstance(r, dict)]
+    total_thickness = 0.0
+    thickness_complete = bool(rows)
+    if not rows:
+        problems.append("Stratigraphy: no soil layers have been entered.")
+    for i, row in enumerate(rows, start=1):
+        soil = row.get("layer")
+        where = f"Stratigraphy, layer {i}" + ("" if _is_blank(soil) else f" ({str(soil).strip()})")
+        if _is_blank(soil):
+            problems.append(f"{where}: Soil Type is missing.")
+
+        thickness = _finite_float(row.get("thickness"))
+        if _is_blank(row.get("thickness")):
+            problems.append(f"{where}: Thickness (ft) is missing.")
+            thickness_complete = False
+        elif thickness is None or thickness <= 0:
+            problems.append(f"{where}: Thickness (ft) must be a number greater than zero.")
+            thickness_complete = False
+        else:
+            total_thickness += thickness
+
+        k = _finite_float(row.get("conductivity"))
+        if _is_blank(row.get("conductivity")):
+            problems.append(f"{where}: Hydraulic Conductivity (ft/day) is missing.")
+        elif k is None or k <= 0:
+            problems.append(f"{where}: Hydraulic Conductivity (ft/day) must be a number greater than zero.")
+
+        sy = _finite_float(row.get("yield"))
+        if _is_blank(row.get("yield")):
+            problems.append(f"{where}: Specific Yield is missing.")
+        elif sy is None or sy <= 0 or sy > 1:
+            problems.append(f"{where}: Specific Yield must be a number greater than 0 and no more than 1.")
+
+        # Specific storage is optional (the model falls back to a default), but must be valid if entered.
+        if not _is_blank(row.get("storage")):
+            ss = _finite_float(row.get("storage"))
+            if ss is None or ss <= 0:
+                problems.append(f"{where}: Specific Storage (1/ft) must be a number greater than zero.")
+
+    # --- Ground surface elevation ---
+    gs = _finite_float(gs_elev)
+    if _is_blank(gs_elev):
+        problems.append("Ground Surface Elevation (ft) is missing.")
+    elif gs is None:
+        problems.append("Ground Surface Elevation (ft) must be a number.")
+
+    # --- Monthly groundwater elevations ---
+    by_month = {}
+    for row in gw_rows or []:
+        if isinstance(row, dict) and row.get("month") in GROUNDWATER_MONTH_NAMES:
+            by_month[row["month"]] = row.get("elevation")
+    visible = list(visible_gw_values or [])
+    if len(visible) != len(GROUNDWATER_MONTH_NAMES):
+        visible = None
+
+    missing, invalid, above_ground = [], [], []
+    deepest_depth = None
+    for i, month in enumerate(GROUNDWATER_MONTH_NAMES):
+        shown_index = 0 if use_constant_gw else i
+        raw = visible[shown_index] if visible is not None else by_month.get(month)
+        if use_constant_gw and month != GROUNDWATER_MONTH_NAMES[0]:
+            # Only January is editable; the other months copy it.
+            if _is_blank(raw) or _finite_float(raw) is None:
+                continue
+        if _is_blank(raw):
+            missing.append(month)
+            continue
+        elev = _finite_float(raw)
+        if elev is None:
+            invalid.append(month)
+            continue
+        if gs is not None:
+            if elev > gs:
+                above_ground.append(f"{month} ({elev:g} ft)")
+            depth = gs - elev
+            deepest_depth = depth if deepest_depth is None else max(deepest_depth, depth)
+
+    if missing:
+        problems.append(f"Monthly Groundwater Elevation (ft) is missing for {_join_names(missing)}.")
+    if invalid:
+        problems.append(f"Monthly Groundwater Elevation (ft) must be a number for {_join_names(invalid)}.")
+    if above_ground:
+        problems.append(
+            "Monthly Groundwater Elevation (ft) is above the Ground Surface Elevation "
+            f"({gs:g} ft) in {_join_names(above_ground)}. Check both values."
+        )
+
+    # Water table below the described layers: the result may still run, but is doubtful.
+    if thickness_complete and deepest_depth is not None and deepest_depth > total_thickness:
+        warnings.append(
+            f"The lowest groundwater level is {deepest_depth:g} ft below ground, which is below the "
+            f"bottom of the stratigraphy (total thickness {total_thickness:g} ft). Add deeper layers "
+            "or check the thicknesses and groundwater elevations."
+        )
+
+    return problems, warnings
+
+
+def _initial_feasibility_input_alert(messages, *, blocking: bool):
+    """Alert listing the inputs that are missing or incorrect."""
+    if blocking:
+        heading = "Some input information is missing or incorrect."
+        footer = 'Fix the items below, then click "Check Initial Feasibility" again.'
+    else:
+        heading = "Check these inputs: the results below may not be reliable."
+        footer = None
+    children = [
+        html.Div(heading, className="fw-semibold mb-1"),
+        html.Ul([html.Li(m) for m in messages], className="mb-1 small ps-3"),
+    ]
+    if footer:
+        children.append(html.Div(footer, className="small"))
+    return dbc.Alert(children, color="warning", className="mb-2 py-2")
+
+
 def _aquitard_k_input_str(k: float) -> str:
     """Plain-text field display for aquitard K (no scientific spinners); trim trailing zeros."""
     if k is None or not math.isfinite(k) or k <= 0.0:
@@ -2103,6 +2261,8 @@ def setup_hydro_callbacks(app):
             State("groundwater-data-store", "data"),
             State("ground-surface-elevation", "value"),
             State("aquitard-conductivity-input", "value"),
+            State({"type": "elevation-input", "index": dash.dependencies.ALL}, "value"),
+            State("constant-groundwater-level-check", "value"),
         ],
         prevent_initial_call=True,
         running=[
@@ -2123,6 +2283,8 @@ def setup_hydro_callbacks(app):
         gw_store,
         gs_elev,
         aq_k_input,
+        visible_gw_values,
+        use_constant_gw,
     ):
         """Evaluate feasibility on button click; reset to pending when stratigraphy changes (e.g. new CSV)."""
         ctx = callback_context
@@ -2145,6 +2307,16 @@ def setup_hydro_callbacks(app):
                     dash_storage.set_data("ground_surface_elevation", float(gs_elev))
             aq_k = _coerce_aquitard_k_ft_day(aq_k_input)
             dash_storage.set_data("aquitard_conductivity_ft_day", aq_k)
+
+            problems, input_warnings = initial_feasibility_input_problems(
+                dash_storage.get_data("stratigraphy_data"),
+                gw_store if gw_store is not None else dash_storage.get_data("groundwater_data"),
+                gs_elev,
+                visible_gw_values=visible_gw_values,
+                use_constant_gw=bool(use_constant_gw),
+            )
+            if problems:
+                return _initial_feasibility_input_alert(problems, blocking=True)
 
             inputs = get_graph_inputs()
             graph = get_session_graph()
@@ -2209,10 +2381,15 @@ def setup_hydro_callbacks(app):
                     ),
                 )
 
+            results_row = dbc.Row(
+                cols_out,
+                className="g-2 g-md-3 align-items-start justify-content-lg-between",
+            )
             return html.Div(
-                dbc.Row(
-                    cols_out,
-                    className="g-2 g-md-3 align-items-start justify-content-lg-between",
+                (
+                    [_initial_feasibility_input_alert(input_warnings, blocking=False), results_row]
+                    if input_warnings
+                    else results_row
                 ),
                 className="initial-feasibility-traffic initial-feasibility-traffic--evaluated mt-1",
             )
