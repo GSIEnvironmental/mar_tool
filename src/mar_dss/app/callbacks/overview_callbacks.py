@@ -49,6 +49,7 @@ try:
         create_overview_content,
         get_overview_map_figure_params,
         get_overview_map_header_text,
+        normalize_ground_slope,
         normalize_land_use,
         overview_map_header_children,
     )
@@ -70,6 +71,7 @@ except ImportError:
         create_overview_content,
         get_overview_map_figure_params,
         get_overview_map_header_text,
+        normalize_ground_slope,
         normalize_land_use,
         overview_map_header_children,
     )
@@ -119,18 +121,15 @@ def _relayout_has_mapbox_camera(relayout_data):
 
 
 def _persist_shared_map_view_from_relayout(relayout_data):
-    """Write lat/lon/zoom/project_location labels from Plotly ``relayoutData``.
+    """Write the map camera (lat/lon/zoom) from Plotly ``relayoutData``.
 
-    Returns ``(header_text, project_location_value)`` where *header_text*
-    is suitable for both map card headers after storage updates.
+    Panning no longer changes ``project_location``; that comes from placing the
+    Recharge Site marker. Returns ``(header_text, project_location_value)``
+    where *header_text* is suitable for both map card headers.
 
     Used by Overview-only and Water Source-only callbacks so each callback
     does not reference graphs that disappear when swapping top-level tabs.
     """
-    old_lat = dash_storage.get_data("overview_map_lat")
-    old_lon = dash_storage.get_data("overview_map_lon")
-    stored_project_location = dash_storage.get_data("project_location") or ""
-
     lat, lon, zoom = _extract_mapbox_view_from_relayout(relayout_data)
     if lat is not None:
         dash_storage.set_data("overview_map_lat", lat)
@@ -139,35 +138,7 @@ def _persist_shared_map_view_from_relayout(relayout_data):
     if zoom is not None:
         dash_storage.set_data("overview_map_zoom", zoom)
 
-    center_changed = False
-    if lat is not None and lon is not None:
-        try:
-            ola = float(old_lat) if old_lat is not None else None
-            olo = float(old_lon) if old_lon is not None else None
-            center_changed = ola is None or olo is None or abs(ola - lat) > 0.002 or abs(olo - lon) > 0.002
-        except (TypeError, ValueError):
-            center_changed = True
-
-    location_name = None
-    if center_changed and lat is not None and lon is not None:
-        try:
-            from mar_dss.app.components.water_source_tab import get_location_details
-        except ImportError:
-            from ..components.water_source_tab import get_location_details
-
-        location_name = get_location_details(lat, lon)
-        dash_storage.set_data("project_location", location_name)
-        dash_storage.set_data(
-            "overview_map_location_label",
-            f"Project Location — {location_name}",
-        )
-
-    hdr = get_overview_map_header_text()
-
-    if location_name is not None:
-        return hdr, location_name
-
-    return hdr, stored_project_location
+    return get_overview_map_header_text(), dash_storage.get_data("project_location") or ""
 
 
 def setup_overview_callbacks(app):
@@ -355,6 +326,8 @@ def setup_overview_callbacks(app):
             uirevision=uirevision,
             fill_container=fill_container,
             include_source_recharge=True,
+            show_location_marker=False,
+            show_legend=False,
         )
 
     @app.callback(
@@ -390,7 +363,11 @@ def setup_overview_callbacks(app):
         prevent_initial_call=True,
     )
     def place_overview_site_from_map_click(picked, basemap_dropdown_value, map_site_radio_value):
-        """Place the project, source, or recharge marker at the map click."""
+        """Place the source or recharge marker at the map click.
+
+        The Recharge Site is the project location: placing it also looks up the
+        place name and stores it as ``project_location``.
+        """
         if not picked or not isinstance(picked, dict):
             return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
@@ -402,17 +379,14 @@ def setup_overview_callbacks(app):
         except (TypeError, ValueError):
             return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
-        role = map_site_radio_value or "project_location"
+        role = map_site_radio_value if map_site_radio_value == "source_site" else "recharge_site"
         location_name = dash_storage.get_data("project_location") or ""
         if role == "source_site":
             dash_storage.set_data("water_map_source_lat", lat_f)
             dash_storage.set_data("water_map_source_lon", lon_f)
-        elif role == "recharge_site":
+        else:
             dash_storage.set_data("water_map_recharge_lat", lat_f)
             dash_storage.set_data("water_map_recharge_lon", lon_f)
-        else:
-            dash_storage.set_data("overview_map_lat", lat_f)
-            dash_storage.set_data("overview_map_lon", lon_f)
             try:
                 from mar_dss.app.components.water_source_tab import get_location_details
             except ImportError:
@@ -671,39 +645,19 @@ def setup_overview_callbacks(app):
         except Exception as e:
             return _error_outputs(f"Error loading project: {str(e)}")
 
-    # Callback for ground surface slope input - saves to data storage
+    # Callback for ground surface slope dropdown (Gentle / Moderate / Steep) - saves to data storage
     @app.callback(
-        Output("ground-slope-input", "value"),
-        [
-            Input("ground-slope-input", "value"),
-            Input("ground-slope-input", "n_blur"),
-            Input("ground-slope-input", "n_submit"),
-            Input("ground-slope-input", "id"),
-        ],
+        Output("ground-slope-dropdown", "value"),
+        Input("ground-slope-dropdown", "value"),
         prevent_initial_call=False,
     )
-    def handle_ground_slope_input(value, n_blur, n_submit, component_id):
-        """Handle ground surface slope input for all triggers: value change, blur, submit, and load."""
-        ctx = dash.callback_context
-
-        if not ctx.triggered:
-            # Initial load - get saved ground slope or use default, and save it
-            ground_slope = dash_storage.get_data("ground_surface_slope") or 0.5
-            dash_storage.set_data("ground_surface_slope", ground_slope)
-            return ground_slope
-
-        # Get the current value from the input
-        current_value = value if value is not None else 0.5
-
-        # Determine which trigger caused the callback
-        trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
-        trigger_prop = ctx.triggered[0]["prop_id"].split(".")[1]
-
-        # Save ground slope for all triggers except initial load
-        if trigger_prop != "id":
-            dash_storage.set_data("ground_surface_slope", current_value)
-
-        return current_value
+    def handle_ground_slope_dropdown(value):
+        """Save the selected slope category; on load, normalize any saved value (older saves stored a % number)."""
+        if value is None:
+            value = dash_storage.get_data("ground_surface_slope")
+        ground_slope = normalize_ground_slope(value)
+        dash_storage.set_data("ground_surface_slope", ground_slope)
+        return ground_slope
 
     # Callback for maximum available area input - saves to data storage
     @app.callback(

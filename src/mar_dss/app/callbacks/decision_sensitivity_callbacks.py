@@ -115,12 +115,9 @@ PARAMETER_DEFINITIONS = {
     # Site Characteristics (from input.yaml)
     "ground_surface_slope": {
         "name": "Ground Surface Slope",
-        "type": "numeric",
+        "type": "categorical",
         "group": "Site Characteristics",
-        "unit": "%",
-        "default_range": (-20, 20),
-        "min": 0.0,
-        "max": 100.0,
+        "allowed_values": ["Gentle", "Moderate", "Steep"],
         "storage_key": "ground_surface_slope",
     },
     # Environmental screening (from Water Quality tab)

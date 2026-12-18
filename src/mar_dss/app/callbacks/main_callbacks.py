@@ -869,7 +869,7 @@ def setup_main_callbacks(app, dashboard_instance):
             dash_storage.set_data("filename", "")
             dash_storage.set_data("analysis_date", "")
             dash_storage.set_data("mar_purpose", ["secure_water_supply"])
-            dash_storage.set_data("ground_surface_slope", 0.5)
+            dash_storage.set_data("ground_surface_slope", "Gentle")
             dash_storage.set_data("max_available_area", 1.0)
             dash_storage.set_data("land_use", "Residential")
             dash_storage.set_data("water_source", "surface_water_sources")
@@ -1180,23 +1180,28 @@ def setup_main_callbacks(app, dashboard_instance):
         prevent_initial_call=False,
     )
     def handle_overview_map_site_selection(value, component_id):
-        """Persist Project, Source, or Recharge marker choice on the Overview map."""
+        """Persist Source or Recharge marker choice on the Overview map.
+
+        The Recharge Site doubles as the project location; an older saved
+        "project_location" choice falls back to "recharge_site".
+        """
         ctx = dash.callback_context
-        valid = frozenset({"project_location", "source_site", "recharge_site"})
+        valid = frozenset({"source_site", "recharge_site"})
+        default_role = "recharge_site"
 
         if not ctx.triggered:
-            role = dash_storage.get_data("overview_map_site_role") or "project_location"
+            role = dash_storage.get_data("overview_map_site_role") or default_role
             if role not in valid:
-                role = "project_location"
+                role = default_role
             dash_storage.set_data("overview_map_site_role", role)
             return role
 
         trigger_prop = ctx.triggered[0]["prop_id"].split(".")[1]
         if trigger_prop == "id":
-            role = dash_storage.get_data("overview_map_site_role") or "project_location"
-            return role if role in valid else "project_location"
+            role = dash_storage.get_data("overview_map_site_role") or default_role
+            return role if role in valid else default_role
 
-        role = value if value in valid else "project_location"
+        role = value if value in valid else default_role
         dash_storage.set_data("overview_map_site_role", role)
         return role
 

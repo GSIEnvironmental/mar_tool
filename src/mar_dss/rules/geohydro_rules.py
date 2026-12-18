@@ -986,15 +986,54 @@ def compute_depth_significance(confined, strat_df):
         return "Low Depth"
 
 
+GS_SLOPE_CATEGORIES = ("Gentle", "Moderate", "Steep")
+DEFAULT_GS_SLOPE_CATEGORY = "Gentle"
+
+# Slope cutoffs in percent (2.0 means 2%): Gentle < MODERATE, Moderate < STEEP, else Steep.
+# Used to convert numeric slopes from older project files and for help text.
+GS_SLOPE_MODERATE_MIN_PCT = 2.0
+GS_SLOPE_STEEP_MIN_PCT = 5.0
+
+
+def gs_slope_category_ranges_text():
+    """Human-readable ranges, e.g. "Gentle (< 2%), Moderate (2–5%), or Steep (≥ 5%)"."""
+    lo = f"{GS_SLOPE_MODERATE_MIN_PCT:g}"
+    hi = f"{GS_SLOPE_STEEP_MIN_PCT:g}"
+    return f"Gentle (< {lo}%), Moderate ({lo}–{hi}%), or Steep (≥ {hi}%)"
+
+
+def classify_gs_slope(gs_slope):
+    """Return "Gentle", "Moderate" or "Steep" for a ground surface slope.
+
+    Accepts the category itself (the Overview dropdown, case-insensitive) or,
+    for projects saved before slope became qualitative, a slope in percent,
+    classified with GS_SLOPE_MODERATE_MIN_PCT / GS_SLOPE_STEEP_MIN_PCT.
+    Returns None if the value is not recognized.
+    """
+    if gs_slope is None or isinstance(gs_slope, bool):
+        return None
+    if isinstance(gs_slope, str):
+        text = gs_slope.strip()
+        for category in GS_SLOPE_CATEGORIES:
+            if text.lower() == category.lower():
+                return category
+    try:
+        pct = float(gs_slope)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite(pct):
+        return None
+    if pct < GS_SLOPE_MODERATE_MIN_PCT:
+        return "Gentle"
+    if pct < GS_SLOPE_STEEP_MIN_PCT:
+        return "Moderate"
+    return "Steep"
+
+
 def compute_gs_slope_significance(unconfined, gs_slope):
     if not (unconfined):
         return None  # irrelevant for confined aquifer
-    if gs_slope < 2.0:
-        return "Gentle"
-    elif gs_slope >= 2.0 and gs_slope < 5.0:
-        return "Moderate"
-    else:
-        return "Steep"
+    return classify_gs_slope(gs_slope)
 
 
 def compute_surface_recharge_suitability(gs_slope_significance, inflitration_significance, rechargability, remediate):

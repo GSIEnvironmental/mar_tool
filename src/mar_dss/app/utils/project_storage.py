@@ -110,7 +110,7 @@ def build_project_storage_defaults() -> dict[str, Any]:
         "workspace": "",
         "filename": "",
         "mar_purpose": ["secure_water_supply"],
-        "ground_surface_slope": 0.5,
+        "ground_surface_slope": "Gentle",
         "max_available_area": 1.0,
         "max_infiltration_area": 0.7,
         "land_use": "Residential",
@@ -181,7 +181,7 @@ def coerce_storage_value(key: str, value: Any, default: Any) -> Any:
         normalize_stratigraphy_list_from_raw,
         normalize_stratigraphy_recharge_target,
     )
-    from mar_dss.app.components.overview_tab import normalize_land_use
+    from mar_dss.app.components.overview_tab import normalize_ground_slope, normalize_land_use
 
     value = _parse_literal_if_needed(value)
 
@@ -190,6 +190,10 @@ def coerce_storage_value(key: str, value: Any, default: Any) -> Any:
 
     if key == "land_use":
         return normalize_land_use(value)
+
+    if key == "ground_surface_slope":
+        # Older project files store a slope % number; map it to Gentle / Moderate / Steep.
+        return normalize_ground_slope(value)
 
     if key == "mar_purpose":
         if isinstance(value, list) and value:

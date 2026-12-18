@@ -448,21 +448,30 @@ def create_location_map(
     uirevision="mar-overview-location-map",
     fill_container=False,
     include_source_recharge=False,
+    show_location_marker=True,
+    show_legend=True,
 ):
-    """Create a map centered on specified location with default Sacramento."""
+    """Create a map centered on specified location with default Sacramento.
+
+    ``show_location_marker=False`` omits the red marker at (lat, lon), e.g. on the
+    Overview map where the Recharge Site marker is the project location.
+    ``show_legend=False`` hides Plotly's legend (the Overview tab draws its own
+    above the map so the map can use the full width).
+    """
     style = _normalize_map_style(map_style)
     fig = go.Figure()
-    fig.add_trace(
-        _SCATTER_MAP_TRACE(
-            lat=[lat],
-            lon=[lon],
-            mode="markers",
-            marker={"size": 20, "color": "red", "symbol": "circle"},
-            text=[location_name],
-            textposition="top center",
-            name=location_name,
-        ),
-    )
+    if show_location_marker:
+        fig.add_trace(
+            _SCATTER_MAP_TRACE(
+                lat=[lat],
+                lon=[lon],
+                mode="markers",
+                marker={"size": 20, "color": "red", "symbol": "circle"},
+                text=[location_name],
+                textposition="top center",
+                name=location_name,
+            ),
+        )
     if include_source_recharge:
         slat, slon, rlat, rlon = ensure_water_source_site_coordinates()
         fig.add_trace(
@@ -494,6 +503,8 @@ def create_location_map(
         "uirevision": uirevision,
         "dragmode": "pan",
     }
+    if not show_legend:
+        layout["showlegend"] = False
     if fill_container:
         layout["autosize"] = True
     else:

@@ -9,6 +9,12 @@ from dash import dcc, html
 import mar_dss.app.utils.data_storage as dash_storage
 import mar_dss.app.utils.helpers as helpers
 from mar_dss.app.utils.project_storage import normalize_stored_string
+from mar_dss.rules.geohydro_rules import (
+    DEFAULT_GS_SLOPE_CATEGORY,
+    GS_SLOPE_CATEGORIES,
+    classify_gs_slope,
+    gs_slope_category_ranges_text,
+)
 
 try:
     from mar_dss.app.components.water_source_tab import (
@@ -23,7 +29,7 @@ except ImportError:
 DEFAULT_OVERVIEW_MAP_LAT = 38.5816
 DEFAULT_OVERVIEW_MAP_LON = -121.4944
 DEFAULT_OVERVIEW_MAP_ZOOM = 10
-DEFAULT_OVERVIEW_MAP_BASEMAP = "open-street-map"
+DEFAULT_OVERVIEW_MAP_BASEMAP = "satellite-streets"
 
 OVERVIEW_BASEMAP_OPTIONS = [
     {"label": "OpenStreetMap", "value": "open-street-map"},
@@ -65,6 +71,14 @@ def normalize_land_use(value):
     return DEFAULT_LAND_USE
 
 
+GROUND_SLOPE_OPTIONS = [{"label": c, "value": c} for c in GS_SLOPE_CATEGORIES]
+
+
+def normalize_ground_slope(value):
+    """Map a stored slope to Gentle / Moderate / Steep (older saves stored a % number)."""
+    return classify_gs_slope(value) or DEFAULT_GS_SLOPE_CATEGORY
+
+
 def _float_storage(key, default):
     raw = dash_storage.get_data(key)
     if raw is None:
@@ -83,7 +97,7 @@ def get_overview_map_header_text():
     project_location = normalize_stored_string(dash_storage.get_data("project_location"))
     if project_location:
         return f"Project Location — {project_location}"
-    return "Project Location — Sacramento, California, United States (pan/zoom map to update saved view)"
+    return "Project Location — Set by clicking the map on the right"
 
 
 def overview_map_header_children(text=None):
@@ -168,11 +182,12 @@ def create_starting_information_help_modal():
             "context for AI-assisted decisions and site-suitability assumptions.",
         ),
         (
-            "Ground Surface Slope (%)",
-            "Average site slope as a percentage. Feeds the decision graph "
-            "(ground surface slope significance) and surface recharge suitability. Gentle "
-            "slopes favor surface spreading; moderate or steep slopes can increase earthwork "
-            "costs or make injection wells or dry wells more attractive.",
+            "Ground Surface Slope",
+            f"Qualitative site slope: {gs_slope_category_ranges_text()}. Feeds "
+            "the decision graph (ground surface slope significance) and surface recharge "
+            "suitability. Gentle slopes favor surface spreading; moderate slopes add "
+            "earthwork cost, and steep slopes make surface recharge unsuitable, which can "
+            "make injection wells or dry wells more attractive.",
         ),
     ]
 
@@ -249,7 +264,7 @@ def create_mar_purpose_section():
     project_location = normalize_stored_string(dash_storage.get_data("project_location"))
     mar_purpose = dash_storage.get_data("mar_purpose") or ["secure_water_supply"]
     # Site description values (kept here so they live under this card)
-    ground_slope = dash_storage.get_data("ground_surface_slope") or 0.5
+    ground_slope = normalize_ground_slope(dash_storage.get_data("ground_surface_slope"))
     max_area = dash_storage.get_data("max_available_area") or 1.0
     land_use = normalize_land_use(dash_storage.get_data("land_use"))
 
@@ -386,20 +401,19 @@ def create_mar_purpose_section():
                         searchable=False,
                         style={"margin-top": "4px", "margin-bottom": "8px"},
                     ),
-                    html.Label("Ground Surface Slope (%)", className="fw-bold small mb-1"),
+                    html.Label("Ground Surface Slope", className="fw-bold small mb-1"),
                     html.Small(
-                        "Ground surface slope of the MAR recharge site",
+                        "Ground surface slope of the MAR recharge site. Typical values: <2% Gentle, 2–5% Moderate, >5% Steep",
+                        f"{gs_slope_category_ranges_text()}",
                         className="text-muted d-block mb-1",
                     ),
-                    dbc.Input(
-                        id="ground-slope-input",
-                        type="number",
-                        placeholder="Enter ground surface slope percentage...",
+                    dcc.Dropdown(
+                        id="ground-slope-dropdown",
+                        options=GROUND_SLOPE_OPTIONS,
                         value=ground_slope,
-                        debounce=True,
-                        min=0,
-                        step=0.1,
-                        style={"margin-bottom": "8px"},
+                        searchable=False,
+                        clearable=False,
+                        style={"margin-top": "4px", "margin-bottom": "8px"},
                     ),
                     dbc.Tooltip(
                         'Enter a descriptive name for your MAR project (e.g., "Sacramento Groundwater Recharge")',
@@ -427,8 +441,8 @@ def create_mar_purpose_section():
                         placement="top",
                     ),
                     dbc.Tooltip(
-                        "Enter slope as percentage (e.g., 5% = 0.05). Affects recharge calculations",
-                        target="ground-slope-input",
+                        f"{gs_slope_category_ranges_text()}. Affects surface recharge suitability",
+                        target="ground-slope-dropdown",
                         placement="top",
                     ),
                     dbc.Tooltip(
@@ -445,6 +459,18 @@ def create_mar_purpose_section():
             ),
         ],
         className="h-100 w-100",
+    )
+
+
+def _map_legend_item(label, color):
+    """One legend entry for the Overview map: colored dot + label."""
+    return html.Span(
+        [
+            html.Span("●", style={"color": color, "fontSize": "1.1rem", "marginRight": "4px"}),
+            label,
+        ],
+        className="d-inline-flex align-items-center",
+        style={"color": "#495057"},
     )
 
 
@@ -476,16 +502,6 @@ def create_location_map_section():
                             {
                                 "label": html.Span(
                                     [
-                                        "Project Location ",
-                                        html.Span("\u25cf", style={"color": "#dc3545", "fontSize": "1.1rem"}),
-                                    ],
-                                    className="d-inline-flex align-items-center",
-                                ),
-                                "value": "project_location",
-                            },
-                            {
-                                "label": html.Span(
-                                    [
                                         "Source Site ",
                                         html.Span("\u25cf", style={"color": "#fd7e14", "fontSize": "1.1rem"}),
                                     ],
@@ -504,7 +520,7 @@ def create_location_map_section():
                                 "value": "recharge_site",
                             },
                         ],
-                        value="project_location",
+                        value="recharge_site",
                         className="mb-2 small",
                         inline=True,
                         labelStyle={
@@ -521,14 +537,28 @@ def create_location_map_section():
                         className="mb-2",
                     ),
                     html.Label("Basemap", className="fw-bold small me-2"),
-                    dcc.Dropdown(
-                        id="overview-map-basemap",
-                        options=OVERVIEW_BASEMAP_OPTIONS,
-                        value=basemap,
-                        clearable=False,
-                        className="mb-2",
-                        searchable=False,
-                        style={"maxWidth": "320px"},
+                    html.Div(
+                        [
+                            dcc.Dropdown(
+                                id="overview-map-basemap",
+                                options=OVERVIEW_BASEMAP_OPTIONS,
+                                value=basemap,
+                                clearable=False,
+                                searchable=False,
+                                style={"width": "320px", "maxWidth": "100%"},
+                            ),
+                            # Map legend (Plotly's own legend is hidden so the map uses the full width)
+                            html.Div(
+                                [
+                                    _map_legend_item("Source Site", "#fd7e14"),
+                                    _map_legend_item("Recharge Site (Project Location)", "#0d6efd"),
+                                ],
+                                className="d-flex flex-wrap align-items-center small",
+                                style={"columnGap": "1rem"},
+                            ),
+                        ],
+                        className="d-flex flex-wrap align-items-center mb-2",
+                        style={"columnGap": "1.25rem", "rowGap": "0.25rem"},
                     ),
                     dbc.Tooltip(
                         "Switch background tiles; center and zoom stay as last saved from the map. "
@@ -557,6 +587,8 @@ def create_location_map_section():
                                     map_style=basemap,
                                     fill_container=True,
                                     include_source_recharge=True,
+                                    show_location_marker=False,
+                                    show_legend=False,
                                 ),
                                 config={"displayModeBar": True, "scrollZoom": True},
                                 id="location-map",
@@ -569,8 +601,9 @@ def create_location_map_section():
                                 },
                             ),
                             dbc.Tooltip(
-                                "Click the map to place the project location marker. "
-                                "Pan and zoom to explore; basemap can be changed above.",
+                                "Click the map to place the selected marker. The Recharge Site "
+                                "sets the Project Location. Pan and zoom to explore; basemap "
+                                "can be changed above.",
                                 target="location-map",
                                 placement="top",
                             ),
@@ -595,7 +628,7 @@ def create_location_map_section():
 def create_site_description_section():
     """Create Site Description section for overview with tooltips."""
     # Get existing values from data storage if available
-    ground_slope = dash_storage.get_data("ground_surface_slope") or 0.5
+    ground_slope = normalize_ground_slope(dash_storage.get_data("ground_surface_slope"))
     max_area = dash_storage.get_data("max_available_area") or 1.0
     land_use = normalize_land_use(dash_storage.get_data("land_use"))
 
@@ -633,15 +666,14 @@ def create_site_description_section():
                         searchable=False,
                         style={"margin-top": "10px", "margin-bottom": "15px"},
                     ),
-                    html.Label("Ground Surface Slope (%)", className="fw-bold"),
-                    dbc.Input(
-                        id="ground-slope-input",
-                        type="number",
-                        placeholder="Enter ground surface slope percentage...",
+                    html.Label("Ground Surface Slope", className="fw-bold"),
+                    dcc.Dropdown(
+                        id="ground-slope-dropdown",
+                        options=GROUND_SLOPE_OPTIONS,
                         value=ground_slope,
-                        min=0,
-                        step=0.1,
-                        style={"margin-bottom": "15px"},
+                        searchable=False,
+                        clearable=False,
+                        style={"margin-top": "10px", "margin-bottom": "15px"},
                     ),
                     dbc.Tooltip(
                         "Total land area available for recharge activities (impacts design capacity)",
@@ -654,8 +686,8 @@ def create_site_description_section():
                         placement="top",
                     ),
                     dbc.Tooltip(
-                        "Enter slope as percentage (e.g., 5% = 0.05). Affects recharge calculations",
-                        target="ground-slope-input",
+                        f"{gs_slope_category_ranges_text()}. Affects surface recharge suitability",
+                        target="ground-slope-dropdown",
                         placement="top",
                     ),
                 ],

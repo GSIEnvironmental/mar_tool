@@ -88,12 +88,11 @@ inputs:
 
   - id: "ground_surface_slope"
     name: "Ground Surface Slope"
-    description: "Ground surface slope (rise/run ratio, e.g., 0.01 = 1% slope, 0.02 = 2% slope). Typical values: 0.0-0.1 for gentle slopes, 0.1-0.3 for moderate, >0.3 for steep."
-    type: numeric
-    units: "%"
-    value: 0.0
-    default: 0.0
-    range: [0.0, 100.0]
+    description: "Qualitative ground surface slope of the recharge site: Gentle (< 2%), Moderate (2-5%), or Steep (≥ 5%)."
+    type: categorical
+    value: "Gentle"
+    default: "Gentle"
+    allowed_values: ["Gentle", "Moderate", "Steep"]
     certainty: 0.85
     group: "Site Characteristics"
 

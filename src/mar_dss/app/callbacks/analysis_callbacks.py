@@ -27,6 +27,8 @@ from mar_dss.mar.forward_run import evaluate_and_store_decision_graph, forward_r
 from mar_dss.rules.defaults import get_default as rule_defaults_get
 from mar_dss.rules.geohydro_rules import (
     DEFAULT_AQUITARD_K_MAX_FT_DAY,
+    DEFAULT_GS_SLOPE_CATEGORY,
+    classify_gs_slope,
     infer_dashboard_aquifer_type,
 )
 
@@ -182,13 +184,17 @@ def get_graph_inputs():
             max_infiltration_area_ft2 = 1e7
         inputs["max_available_area"] = max_infiltration_area_ft2
 
-        # Ground surface slope with validation
+        # Ground surface slope: Gentle / Moderate / Steep (older saves may hold a % number)
         ground_surface_slope = dash_storage.get_data("ground_surface_slope")
-        try:
-            inputs["ground_surface_slope"] = float(ground_surface_slope) if ground_surface_slope is not None else 0.0
-        except (ValueError, TypeError):
-            logger.warning(f"Invalid ground_surface_slope: {ground_surface_slope}, using 0.0")
-            inputs["ground_surface_slope"] = 0.0
+        slope_category = classify_gs_slope(ground_surface_slope)
+        if slope_category is None:
+            logger.warning(
+                "Invalid ground_surface_slope: %s, using %s",
+                ground_surface_slope,
+                DEFAULT_GS_SLOPE_CATEGORY,
+            )
+            slope_category = DEFAULT_GS_SLOPE_CATEGORY
+        inputs["ground_surface_slope"] = slope_category
 
         # Stratigraphy data with validation (includes recharge target layer flag per row)
         start_table = dash_storage.get_data("stratigraphy_data")
