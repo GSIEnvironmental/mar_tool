@@ -800,7 +800,7 @@ def create_water_source_location_map_card(water_source=None):
                                 [
                                     html.Label(
                                         "Select the source of the water to be recharged",
-                                        className="fw-bold small mb-1 text-primary",
+                                        className="small mb-1",
                                     ),
                                     dcc.Dropdown(
                                         id="water-source-dropdown",
@@ -1217,16 +1217,6 @@ def create_volume_estimates_help_modal():
             "Updates automatically when table values change.",
         ),
         (
-            "Runoff Calculator (Optional)",
-            [
-                "Runoff calculator in the following section can be used to estimate "
-                "available surface water. If you decide to use runoff calculator values "
-                "as the recharge source, check the ",
-                html.Strong("Use Runoff For Recharge"),
-                " box in Step 3 below.",
-            ],
-        ),
-        (
             "Use in MAR-Tool Decisions",
             "Monthly volumes become source water volumes in the integrated feasibility "
             "analysis. They drive spread-area sizing, injection and dry-well counts, "
@@ -1321,7 +1311,7 @@ def create_water_source_info_tab():
                                         create_water_source_configuration_help_modal(),
                                         html.Label(
                                             "Select the source of the water to be recharged",
-                                            className="fw-bold small mb-1 text-primary",
+                                            className="small mb-1",
                                         ),
                                         dcc.Dropdown(
                                             id="water-source-dropdown",
