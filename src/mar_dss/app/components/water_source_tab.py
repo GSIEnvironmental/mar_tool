@@ -1012,7 +1012,7 @@ def _create_optional_runoff_calculations_card():
                             [
                                 dbc.Checkbox(
                                     id="view-runoff-calculator-check",
-                                    label=html.Strong("View Optional Runoff Calculations"),
+                                    label=html.Span("View Optional Runoff Calculations", className="fw-bold"),
                                     value=view_runoff,
                                     className="mb-0 text-white collapse-toggle-check",
                                     input_class_name="me-1",

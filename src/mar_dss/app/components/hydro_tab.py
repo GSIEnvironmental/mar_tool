@@ -2422,7 +2422,7 @@ def _build_recharge_mound_outputs_card():
                             [
                                 dbc.Checkbox(
                                     id="view-recharge-mound-outputs-check",
-                                    label=html.Strong("View Optional Recharge Mound Outputs"),
+                                    label=html.Span("View Optional Recharge Mound Outputs", className="fw-bold"),
                                     value=view_mound,
                                     className="mb-0 text-white collapse-toggle-check",
                                     input_class_name="me-1",

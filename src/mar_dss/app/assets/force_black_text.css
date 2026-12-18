@@ -66,6 +66,14 @@ html body .text-bg-dark {
   color: #fff !important;
 }
 
+/* Checkbox titles in colored card headers (e.g. "View Optional Recharge Mound Outputs").
+   More specific than the light theme's black label.form-check-label rule above. */
+html body .card-header label.form-check-label.text-white,
+html body .card-header .collapse-toggle-check.text-white .form-check-label,
+html body .card-header .collapse-toggle-check.text-white .form-check-label * {
+  color: #fff !important;
+}
+
 /* ========== Dark themes ========== */
 html body .mar-theme-dark {
   --bs-body-color: #f8f9fa;
