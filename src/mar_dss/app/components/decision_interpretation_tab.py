@@ -326,12 +326,22 @@ def _round_to_nearest_thousand(value):
     return float(round(amount / 1000.0) * 1000)
 
 
-def _format_usd_nearest_thousand(value):
-    """Format a dollar amount rounded to the nearest $1,000."""
-    rounded = _round_to_nearest_thousand(value)
-    if rounded <= 0:
+# Same uncertainty band as the (7.1) Feasibility Summary cards (−20% / +50%).
+_COST_RANGE_LOW_FACTOR = 0.80
+_COST_RANGE_HIGH_FACTOR = 1.50
+
+
+def _format_usd_range_nearest_thousand(value):
+    """Format a dollar amount as a −20% to +50% range, each end to the nearest $1,000."""
+    try:
+        amount = float(value)
+    except (TypeError, ValueError):
         return "—"
-    return f"${rounded:,.0f}"
+    if not math.isfinite(amount) or amount <= 0:
+        return "—"
+    low = _round_to_nearest_thousand(amount * _COST_RANGE_LOW_FACTOR)
+    high = _round_to_nearest_thousand(amount * _COST_RANGE_HIGH_FACTOR)
+    return f"${low:,.0f} – ${high:,.0f}"
 
 
 def _series_value(series_or_none, column):
@@ -418,16 +428,15 @@ def _cost_section_body(option_name, legacy_cost, not_feasible=False):
             [
                 _cost_line(
                     "Capital Cost (Total)",
-                    _format_usd_nearest_thousand(capital),
-                    emphasize=True,
+                    _format_usd_range_nearest_thousand(capital),
                 ),
                 _cost_line(
                     "Annual O&M Cost",
-                    _format_usd_nearest_thousand(maintenance),
+                    _format_usd_range_nearest_thousand(maintenance),
                 ),
                 _cost_line(
                     "20-Year Net Present Value",
-                    _format_usd_nearest_thousand(npv),
+                    _format_usd_range_nearest_thousand(npv),
                 ),
             ],
             className="di-cost-block",
