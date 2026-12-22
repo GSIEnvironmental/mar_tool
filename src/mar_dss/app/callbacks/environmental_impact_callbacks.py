@@ -199,14 +199,14 @@ def generate_required_treatment_summary(risks_and_treatments, *, recovered_water
         "Moderate + High Study": 3.5,
         "Moderate Study Cost": 3,
     }
-    df["Sort_Order"] = df["Cost Scale"].apply(lambda x: cost_order.get(x, 10))
-    df = df.sort_values(by=["Question", "Sort_Order"]).drop(columns=["Sort_Order"])
+    df["Sort_Order"] = df["Potential Cost Impact"].apply(lambda x: cost_order.get(x, 10))
+    df = df.sort_values(by=["Treatment Target", "Sort_Order"]).drop(columns=["Sort_Order"])
 
     children = []
     if recovered_water_note:
         children.append(
             html.P(
-                "For Questions 4 and/or 5 answered Yes, treatment cost estimates are for "
+                "For Question 4 answered Yes, treatment cost estimates are for "
                 "pumped (recovered) water, not for the recharge water.",
                 className="text-muted small mb-2",
                 style={"fontSize": "0.75rem"},

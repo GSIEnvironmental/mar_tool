@@ -2269,9 +2269,12 @@ def create_recharge_mound_outputs_help_modal():
             dbc.ModalBody(
                 [
                     html.P(
-                        "Additional outputs for evaluating the groundwater recharge mound "
-                        "around the MAR facility. Set the horizontal footprint, then "
-                        "review the plan view and optional head contours.",
+                        "View the preliminary groundwater mound created by the MAR project, "
+                        "assuming the maximum monthly average volume entered on Tab 2 is " 
+                        "recharged in 1 day at 1 point location. The preliminary groundwater " 
+                        "mound is used to estimate the maximum potential mound of the MAR project " 
+                        "for the purpose of the initial feasibility check, and may not represent " 
+                        "the actual mounding of the final MAR project design.",
                         className="text-muted mb-3",
                     ),
                     html.Dl(

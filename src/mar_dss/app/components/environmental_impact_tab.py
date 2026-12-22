@@ -61,7 +61,7 @@ WQ_QUESTIONS = (
         "number": "3",
         "text": (
             "Is the vadose/unsaturated zone impacted by anthropogenic or naturally occurring "
-            "contaminants (e.g., VOCs, metals, PFAs, emerging contaminants, salts, inorganic compounds)?"
+            "contaminants (e.g., VOCs, metals, PFAS, emerging contaminants, salts, inorganic compounds)?"
         ),
         "options": YES_NO_UNKNOWN,
         "tooltip": (
