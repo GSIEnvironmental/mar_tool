@@ -268,18 +268,6 @@ rules:
     dependencies: [wq_source_contaminants, design_sizing, strat_df, monthly_gw_depth]
     certainty: 0.8
     group: "Aquifer Properties"
-    leaf: false
-
-  - id: "vadose_residence_time_issues"
-    name: "Vadose Zone Residence Time Issues"
-    #symbol: "ResTimeOK"
-    description: "Checks if residence time is reasonable for natural attenuation/biodegradation"
-    type: boolean
-    module: "geohydro_rules"
-    function_name: "check_vadose_residence_time_reasonable"
-    dependencies: [vadose_residence_time]
-    certainty: 0.8
-    group: "Environmental Quality"
     leaf: true
 
 

@@ -558,25 +558,10 @@ def create_default_parameters_help_modal():
                             _help_eq("θ"),
                             " lengthens ",
                             _help_eq("t_R"),
-                            " and makes it easier to clear the contaminant-class "
-                            "thresholds below. Not applied to Injection Well options or "
+                            ". The computed residence time is reported in the soft "
+                            "Vadose zone residence time constraint as a monitoring "
+                            "warning. Not applied to Injection Well options or "
                             "confined sites.",
-                        ],
-                        className="mb-3",
-                    ),
-                    html.P(
-                        [
-                            html.Strong("Residence-time thresholds "),
-                            _help_eq("t*_c"),
-                            " (days). ",
-                            "Separate minima for pathogenic bacteria (default 30 days), "
-                            "organic matter (7 days), trace organic matter (30 days), and "
-                            "nutrients (30 days). A class is flagged when ",
-                            _help_eq("t_R ≤ t*_c"),
-                            ". All four thresholds feed only the soft Vadose zone "
-                            "residence time constraint (feasibility help Stages 2 and 4); "
-                            "they are not hard gates unless that soft metric is separately "
-                            "configured as hard.",
                         ],
                         className="mb-4",
                     ),
@@ -957,11 +942,8 @@ def create_initial_hydrologic_feasibility_help_modal():
                             _help_eq("t_R = b_unsat / v"),
                             ", with ",
                             _help_eq("b_unsat"),
-                            " the unsaturated thickness. Each contaminant class with threshold ",
-                            _help_eq("t*_c"),
-                            " is flagged when ",
-                            _help_eq("t_R ≤ t*_c"),
-                            ". This pathway is not applied to Injection Well options or to confined sites.",
+                            " the unsaturated thickness. When computed, it is reported as a monitoring "
+                            "warning. This pathway is not applied to Injection Well options or to confined sites.",
                         ],
                         className="mb-3",
                     ),
@@ -2712,30 +2694,6 @@ RULE_DEFAULT_SCALAR_ROWS = [
         "Average moisture content (-)",
         0.01,
         "Default moisture content (0–1) for vadose estimates.",
-    ),
-    (
-        "pathogenic_bacteria_residence_time",
-        "Pathogenic bacteria residence time (days)",
-        1,
-        "Minimum subsurface residence (days) assumed for pathogen attenuation.",
-    ),
-    (
-        "organic_matter_residence_time",
-        "Organic matter residence time (days)",
-        1,
-        "Minimum residence time (days) for natural attenuation of organic matter.",
-    ),
-    (
-        "trace_organic_matter_residence_time",
-        "Trace organic matter residence time (days)",
-        1,
-        "Minimum residence time (days) for trace organic attenuation.",
-    ),
-    (
-        "Nutrients_residence_time",
-        "Nutrients residence time (days)",
-        1,
-        "Minimum residence time (days) for nutrient-related attenuation.",
     ),
 ]
 

@@ -824,22 +824,6 @@ def compute_vadose_residence_time(wq_source_contaminants, design_sizing, strat_d
     return residence_time
 
 
-def check_vadose_residence_time_reasonable(vadose_residence_time):
-    if vadose_residence_time is None:
-        return None
-    unreasonble = []
-    if vadose_residence_time <= float(get_default("organic_matter_residence_time")):
-        unreasonble.append("Organic Matter")
-    if vadose_residence_time <= float(get_default("pathogenic_bacteria_residence_time")):
-        unreasonble.append("Pathogenic Bacteria")
-    if vadose_residence_time <= float(get_default("trace_organic_matter_residence_time")):
-        unreasonble.append("Trace Organic Matter")
-    if vadose_residence_time <= float(get_default("Nutrients_residence_time")):
-        unreasonble.append("Nutrients")
-
-    return unreasonble
-
-
 def compute_rechargable_percentage(
     annual_surface_recharge_volume,
     annual_injection_volume,

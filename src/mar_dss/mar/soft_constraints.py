@@ -220,7 +220,6 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
     # 6. vadose zone residence time
     # ==================================================================
     vadose_residence_time = graph.get_node_value("vadose_residence_time")
-    residence_time_issues = graph.get_node_value("vadose_residence_time_issues")
     if option.name == "Injection Well" or aquifer_type.lower() == "confined":
         response = -1
         penalty = []
@@ -229,18 +228,11 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
             response = 0
             penalty = []
         else:
-            if residence_time_issues is not None and len(residence_time_issues) > 0:
-                response = 3
-                penalty = [
-                    f"Mitigation: Vadose zone residence time ({vadose_residence_time} days) is not reasonable for "
-                    f"{', '.join(residence_time_issues)}",
-                ]
-            else:
-                response = 2
-                penalty = [
-                    f"Warning: Vadose zone residence time ({vadose_residence_time} days) is reasonable but careful "
-                    "monitoring is needed",
-                ]
+            response = 2
+            penalty = [
+                f"Warning: Vadose zone residence time ({vadose_residence_time} days) for contaminated "
+                "source water; careful monitoring is needed",
+            ]
 
     vadose_residence_time_metric = {
         "name": "Vadose zone residence time",

@@ -376,8 +376,7 @@ def _hydrogeologic_constraints_help_modal():
                                 "treatment / risk needs for contaminated source water.",
                                 "Always Not Applicable (−1 / grey) for Injection Well. "
                                 "Computed only when Water Quality Q1 (source "
-                                "contaminants) = Yes. If residence-time issues are "
-                                "flagged → 3 (mitigation); otherwise a monitoring "
+                                "contaminants) = Yes. When computed → monitoring "
                                 "warning (2). Confined → −1. Q1 No/Unknown → not "
                                 "computed (0).",
                                 "Too-short residence time reduces natural treatment "

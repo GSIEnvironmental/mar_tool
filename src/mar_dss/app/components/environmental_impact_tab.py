@@ -384,6 +384,13 @@ TREATMENT_OPTIONS = {
     "Q4_YES": [],
 }
 
+# "Treatment Target" column text for each treatment key that lists treatments.
+TREATMENT_TARGET_LABELS = {
+    "Q1_YES": "Source Water Contaminants",
+    "Q2_MOD": f"Source Water Turbidity {WQ_TURBIDITY_MOD}",
+    "Q2_HIGH": f"Source Water Turbidity {WQ_TURBIDITY_HIGH}",
+}
+
 # 5. Treatment Cost Map (costs in $/m³, using mid-range values from TREATMENT_DF)
 TREATMENT_COST_MAP = {
     "Sedimentation/Clarification": 0.10,  # $0.05-0.15 -> 0.10

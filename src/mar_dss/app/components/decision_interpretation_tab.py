@@ -182,15 +182,14 @@ CONSTRAINT_HELP = {
     },
     "Vadose zone residence time": {
         "meaning": (
-            "Soft check on travel time of water through the vadose relative to "
-            "natural treatment needs (pathogens, organics, nutrients)."
+            "Soft check reporting the travel time of contaminated source water "
+            "through the vadose zone."
         ),
         "triggered": (
             "Always Not Applicable (−1 / grey) for Injection Well. Computed only when "
             "Water Quality Q1 (source water contaminants) = Yes. Uses stratigraphy, "
-            "groundwater depth, and design infiltration rate. If residence time is "
-            "not reasonable for listed constituents → mitigation; if computed and "
-            "reasonable → monitoring warning. Confined aquifers → Not Applicable. "
+            "groundwater depth, and design infiltration rate. When computed → "
+            "monitoring warning. Confined aquifers → Not Applicable. "
             "Q1 No / Unknown → not computed (acceptable)."
         ),
         "why": (

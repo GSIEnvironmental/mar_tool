@@ -22,6 +22,7 @@ from mar_dss.app.components.environmental_impact_tab import (
     TREATMENT_COST_FT3_MAX,
     TREATMENT_COST_MAP,
     TREATMENT_OPTIONS,
+    TREATMENT_TARGET_LABELS,
     VADOSE_REMEDIATION_COSTS,
     WQ_BENIGN_ANSWERS,
     WQ_COLOR_HEX,
@@ -275,7 +276,10 @@ def setup_environmental_impact_callbacks(app):
 
             # Aggregate treatments
             if treatment_key in TREATMENT_OPTIONS:
-                risk_factor_name = ASSESSMENT_QUESTION_LABELS.get(key, key)
+                risk_factor_name = TREATMENT_TARGET_LABELS.get(
+                    treatment_key,
+                    ASSESSMENT_QUESTION_LABELS.get(key, key),
+                )
                 required_treatments_raw.append((risk_factor_name, TREATMENT_OPTIONS[treatment_key]))
 
             # Aggregate recommendations
