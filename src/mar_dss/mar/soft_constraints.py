@@ -2,6 +2,7 @@ from typing import Any
 
 import mar_dss.app.utils.data_storage as data_storage
 from mar_dss.mar.options import MAROption
+from mar_dss.rules.defaults import get_default
 
 hardened_constraints = []
 levels = {
@@ -457,9 +458,10 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
         remediation_needed_penalty = []
     elif vadose_impacted == WQ_YES:
         if option.name == "Surface Recharge":
-            remediation_needed_response = 4
+            remediation_needed_response = 2
             remediation_needed_penalty.append(
-                "Reject: Vadose/unsaturated zone is impacted by contaminants — surface recharge is not feasible",
+                "Warning: Vadose/unsaturated zone is impacted by contaminants — surface recharge may "
+                "mobilize them; consider well options that bypass the vadose zone",
             )
         else:
             remediation_needed_response = 0
@@ -490,10 +492,10 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
     aquifer_anthro_response = 0
     aquifer_anthro_penalty = []
     if aquifer_anthropogenic == WQ_YES:
-        aquifer_anthro_response = 4
+        aquifer_anthro_response = 2
         aquifer_anthro_penalty.append(
-            "Reject: Target aquifer is impacted by anthropogenic contaminants — "
-            "aquifer water quality is unsuitable; all MAR options are not feasible",
+            "Warning: Target aquifer is impacted by anthropogenic contaminants — "
+            "evaluate aquifer water quality and recharge objectives before proceeding",
         )
     elif aquifer_anthropogenic == WQ_UNKNOWN:
         aquifer_anthro_penalty.append(_water_quality_data_gap_penalty("Target aquifer anthropogenic contaminants"))
@@ -512,7 +514,59 @@ def soft_constraints(option: MAROption) -> list[dict[str, Any]]:
         },
     )
 
+    # ==================================================================
+    # 5. Recharge Efficiency (share of annual source water this option can recharge)
+    # ==================================================================
+    constraints.append(_recharge_efficiency_constraint(option, graph, aquifer_type))
+
     # Regulation questionnaire scoring removed: (5.1) is informational only
     # and must not affect DSS / feasibility decisions.
 
     return constraints
+
+
+def _recharge_efficiency_constraint(option: MAROption, graph, aquifer_type: str) -> dict[str, Any]:
+    """Warning (2) when the option's rechargeable percentage is below the minimum; else acceptable (0)."""
+    rechargeable_pct_def = (
+        "the share of the total annual source water volume this option can actually recharge into the aquifer"
+    )
+    mx = get_default("maximum_rechargability")
+
+    if aquifer_type.lower() == "unconfined":
+        rechargability = graph.get_node_value("rechargability") or {}
+        key = {
+            "Surface Recharge": "surface_recharge_percentage",
+            "Injection Well": "injection_recharge_percentage",
+            "Dry Well": "dry_well_recharge_percentage",
+        }.get(option.name)
+        pct = rechargability.get(key, 0) if key else 0
+        pct = pct or 0
+        if pct < mx:
+            detail = f"Rechargeable percentage ({rechargeable_pct_def}) is {round(pct, 2)}%, below the minimum of {mx}%"
+            if option.name == "Injection Well":
+                injection_wells_result = graph.get_node_value("number_of_injection_wells")
+                if isinstance(injection_wells_result, dict) and injection_wells_result.get("reason"):
+                    detail = (
+                        f"{injection_wells_result['reason']} ({round(pct, 2)}% of source water recharged this way)"
+                    )
+            response, penalty = 2, [f"Warning: {detail}"]
+        else:
+            response, penalty = 0, []
+    else:
+        pct = graph.get_node_value("confined_rechargability") or 0
+        if pct < mx:
+            response = 2
+            penalty = [
+                f"Warning: Confined rechargeable percentage ({rechargeable_pct_def}, via injection into the "
+                f"confined unit) is {round(pct, 2)}%, below the minimum of {mx}%",
+            ]
+        else:
+            response, penalty = 0, []
+
+    return {
+        "name": "Recharge Efficiency",
+        "response": response,
+        "penalty": penalty,
+        "type": "hydrogeologic",
+        "hard": "Recharge Efficiency" in hardened_constraints,
+    }

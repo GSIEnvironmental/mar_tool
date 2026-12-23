@@ -115,7 +115,7 @@ def _spider_performance_help_modal():
                                 [
                                     html.Strong("Annual Capital Cost Per Acre-ft: "),
                                     "Same relative-efficiency idea using capital cost "
-                                    "divided by annual recharge volume (acre-ft/yr). "
+                                    "divided by annual recharge volume (acre-ft). "
                                     "The lowest $/acre-ft among feasible options is 100%. "
                                     "The label may also show the absolute $/acre-ft.",
                                 ],
@@ -394,6 +394,17 @@ def _hydrogeologic_constraints_help_modal():
                                 "not applicable to well-based options.",
                             ),
                             _constraint_entry(
+                                "Recharge Efficiency",
+                                "Share of the annual source water volume the option "
+                                "can recharge, compared with the minimum recharge % "
+                                "in Default Parameters.",
+                                "Below the minimum → 2 (warning); at or above → 0. "
+                                "Confined sites use the confined (injection) "
+                                "rechargeable percentage.",
+                                "If too little source water can be recharged, the "
+                                "project may not meet storage / water-supply objectives.",
+                            ),
+                            _constraint_entry(
                                 "Confined aquifer depth Suitability",
                                 "Whether the confined target is at a workable depth for wells.",
                                 "Unconfined → −1. Confined: Too Deep → 4 (reject); Moderate Deep → 2; otherwise 0.",
@@ -479,7 +490,7 @@ def _water_quality_constraints_help_modal():
                                 "Whether the vadose / unsaturated zone is contaminant-"
                                 "impacted (surface pathway risk; Water Quality Q3).",
                                 "Confined aquifers → −1. Vadose impacted Yes + Surface "
-                                "Recharge → 4 (reject). Dry Well and Injection Well "
+                                "Recharge → 2 (warning). Dry Well and Injection Well "
                                 "stay 0 (can bypass the vadose). Unknown → yellow "
                                 "data-gap warning (2) — missing information, not a "
                                 "remediation requirement.",
@@ -491,7 +502,7 @@ def _water_quality_constraints_help_modal():
                             _constraint_entry(
                                 "Target Aquifer Anthropogenic Contaminants",
                                 "Whether the target aquifer already has human-caused contamination.",
-                                "Yes → 4 (reject all MAR options). Unknown → data-gap warning (2). No → 0.",
+                                "Yes → 2 (warning for all MAR options). Unknown → data-gap warning (2). No → 0.",
                                 "Recharging into an already unsuitable aquifer does "
                                 "not meet water-quality objectives and can worsen "
                                 "liability.",
@@ -678,49 +689,40 @@ def create_feasibilities_content():
     """
     view_details = bool(dash_storage.get_data("view_feasibility_details"))
 
-    feasibility_details_tab_body = html.Div(
+    # Same layout as Tab 3's "View Optional Recharge Mound Outputs" card: the
+    # checkbox is the title in the blue header bar; checking it opens the body.
+    feasibility_details_card = dbc.Card(
         [
-            html.Div(
-                [
+            dbc.CardHeader(
+                html.Div(
                     dbc.Checkbox(
                         id="view-feasibility-details-check",
-                        label=html.Strong("View additional details about the feasibility of each option"),
+                        label=html.Span(
+                            "View additional details about the feasibility of each option",
+                            className="fw-bold",
+                        ),
                         value=view_details,
-                        className="mb-0 collapse-toggle-check",
+                        className="mb-0 text-white collapse-toggle-check",
                         input_class_name="me-1",
-                        label_class_name="mb-0",
+                        label_class_name="text-white mb-0",
                     ),
-                ],
-                className="d-flex align-items-center py-2 px-1",
+                    className="d-flex align-items-center flex-wrap gap-2",
+                ),
+                className="bg-primary text-white py-2",
             ),
             dbc.Collapse(
-                _feasibility_details_inner_tabs(),
+                dbc.CardBody(_feasibility_details_inner_tabs()),
                 id="feasibility-details-collapse",
                 is_open=view_details,
             ),
         ],
+        className="mb-2",
     )
 
     return html.Div(
         [
             _executive_summary_card(),
-            dbc.Tabs(
-                [
-                    dbc.Tab(
-                        label="Feasibility Details",
-                        tab_id="feasibility-details-tab",
-                        id=tab_nav_id("feasibility-details-tab"),
-                        children=feasibility_details_tab_body,
-                    ),
-                ],
-                id="feasibility-subtabs",
-                active_tab="feasibility-details-tab",
-                className="mb-2",
-            ),
-            tab_tooltip(
-                "feasibility-details-tab",
-                "Performance comparison, constraints heatmaps, and cost charts",
-            ),
+            feasibility_details_card,
             tab_tooltip(
                 "feasibility-detail-performance-tab",
                 "Radar comparison of constraint scores and cost efficiencies",

@@ -93,31 +93,15 @@ CONSTRAINT_HELP = {
             "using the wrong method makes the option not feasible."
         ),
     },
-    "Vadose zone contaminant impact": {
-        "meaning": (
-            "Hard check on whether an impacted vadose / unsaturated zone blocks surface recharge (Water Quality Q3)."
-        ),
-        "triggered": (
-            "Fails for Surface Recharge when vadose impact = Yes. Well options pass because they can bypass the vadose."
-        ),
-        "why": ("Recharging through contaminated unsaturated soils can mobilize contaminants into the aquifer."),
-    },
-    "Target aquifer anthropogenic contaminants": {
-        "meaning": (
-            "Hard check that the target aquifer is not already unsuitable due to "
-            "human-caused contamination (Water Quality Q4)."
-        ),
-        "triggered": ("Fails for every MAR option when aquifer anthropogenic contaminants = Yes."),
-        "why": ("Recharging into a compromised aquifer does not meet water-quality goals and can increase liability."),
-    },
     "Recharge Efficiency": {
         "meaning": (
-            "Hard check that the option can recharge enough of the annual source "
+            "Soft check that the option can recharge enough of the annual source "
             "water volume (rechargeable percentage vs minimum threshold)."
         ),
         "triggered": (
-            "Fails when the option-specific rechargeable percentage (or confined "
-            "rechargability) is below the configured minimum acceptable recharge %."
+            "Warning when the option-specific rechargeable percentage (or confined "
+            "rechargability) is below the configured minimum acceptable recharge %; "
+            "acceptable otherwise."
         ),
         "why": (
             "If too little source water can be recharged, the project cannot meet storage / water-supply objectives."
@@ -251,7 +235,7 @@ CONSTRAINT_HELP = {
             "impact for the surface recharge pathway (Water Quality Q3)."
         ),
         "triggered": (
-            "Confined → Not Applicable. Vadose impacted Yes + Surface Recharge → reject. "
+            "Confined → Not Applicable. Vadose impacted Yes + Surface Recharge → warning. "
             "Wells that bypass the vadose stay acceptable. Unknown → yellow data-gap "
             "warning (missing information — not a remediation requirement)."
         ),
@@ -275,7 +259,7 @@ CONSTRAINT_HELP = {
     },
     "Target Aquifer Anthropogenic Contaminants": {
         "meaning": ("Water-quality soft check that the target aquifer is free of human-caused contamination."),
-        "triggered": ("Yes → reject all MAR options. Unknown → data-gap warning. No → acceptable."),
+        "triggered": ("Yes → warning for all MAR options. Unknown → data-gap warning. No → acceptable."),
         "why": ("Recharging into an already unsuitable aquifer fails water-quality objectives."),
     },
 }

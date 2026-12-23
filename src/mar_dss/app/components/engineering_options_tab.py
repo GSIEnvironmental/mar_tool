@@ -63,55 +63,34 @@ def _eng_help_modal(section, title, body_children):
     )
 
 
-def _cost_summary_metric_card(title, display_id, accent, background, title_color):
-    """Equal-height Cost Summary metric card with distinct color theme."""
+def _cost_summary_metric_card(title, display_id, accent, background, title_color, icon=None):
+    """Cost Summary card styled like the 7.1 Feasibility Summary option cards.
+
+    Colored header bar (icon + white bold title), light body, 4px top border.
+    ``title_color`` is kept for call compatibility; the header text is white.
+    """
+    header_children = []
+    if icon:
+        header_children.append(html.I(className=f"{icon} me-2"))
+    header_children.append(html.Span(title, className="fw-bold"))
     return dbc.Col(
         dbc.Card(
             [
-                html.Div(
-                    style={
-                        "height": "5px",
-                        "backgroundColor": accent,
-                        "borderTopLeftRadius": "0.375rem",
-                        "borderTopRightRadius": "0.375rem",
-                    },
+                dbc.CardHeader(
+                    header_children,
+                    className="text-white py-2",
+                    style={"backgroundColor": accent, "fontSize": "1rem"},
                 ),
                 dbc.CardBody(
-                    [
-                        html.Div(
-                            title,
-                            className="text-center mb-3",
-                            style={
-                                "fontSize": "0.72rem",
-                                "fontWeight": "700",
-                                "letterSpacing": "0.06em",
-                                "textTransform": "uppercase",
-                                "color": title_color,
-                            },
-                        ),
-                        html.Div(
-                            "$0",
-                            id=display_id,
-                            style={
-                                "minHeight": "8rem",
-                                "display": "flex",
-                                "alignItems": "center",
-                                "justifyContent": "center",
-                                "width": "100%",
-                            },
-                        ),
-                    ],
-                    className="px-3 py-3",
+                    html.Div("$0", id=display_id, style={"width": "100%"}),
+                    style={"backgroundColor": background, "padding": "1rem"},
                 ),
             ],
-            className="h-100 shadow-sm",
-            style={
-                "backgroundColor": background,
-                "border": f"1px solid {accent}",
-            },
+            className="h-100 shadow-sm border-0 w-100",
+            style={"borderTop": f"4px solid {accent}"},
         ),
         md=4,
-        className="mb-3",
+        className="mb-3 d-flex",
     )
 
 
@@ -987,12 +966,18 @@ def create_cost_content():
                             "Help: capital, maintenance, and NPV",
                         ),
                         html.P(
+                            "These estimates are rough order-of-magnitude and not "
+                            "all-encompassing. There may be unique project-specific "
+                            "costs that are not included in this estimate.",
+                            className="mb-2 mt-2 text-muted",
+                        ),
+                        html.P(
                             "This estimate adheres to the Association for the "
                             "Advancement of Cost Engineering (AACE) International "
                             "Class 5 classification (Concept Screening), applying "
                             "a range of -20% for the lower bound and +50% for the "
                             "higher bound.",
-                            className="mb-2 mt-2 text-muted",
+                            className="mb-2 text-muted",
                         ),
                         html.P(
                             "Unit costs are based on 2026 catalog prices and are "
@@ -1011,6 +996,7 @@ def create_cost_content():
                 _cost_summary_metric_card(
                     title="Capital Cost",
                     display_id="capital-cost-display",
+                    icon="fas fa-building",
                     accent="#1f6f78",
                     background="#e6f3f4",
                     title_color="#14555c",
@@ -1018,6 +1004,7 @@ def create_cost_content():
                 _cost_summary_metric_card(
                     title="Annual O&M",
                     display_id="annual-maintenance-cost-display",
+                    icon="fas fa-wrench",
                     accent="#3d5a80",
                     background="#e8eef6",
                     title_color="#2a4060",
@@ -1025,6 +1012,7 @@ def create_cost_content():
                 _cost_summary_metric_card(
                     title="20-Year Net Present Value",
                     display_id="npv-20-years-display",
+                    icon="fas fa-chart-line",
                     accent="#b45309",
                     background="#fff4e8",
                     title_color="#8a3d07",

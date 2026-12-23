@@ -5,6 +5,7 @@ Callbacks for Cost calculations and display in the Engineering tab.
 import json
 import logging
 import math
+import re
 from datetime import date
 
 import dash
@@ -261,21 +262,21 @@ def _unit_cost_inflation_note_text():
     """Explain 2026-base unit-cost escalation for the Cost Summary card."""
     try:
         from mar_dss.app.callbacks.cost_calculator import (
-            ANNUAL_UNIT_COST_INFLATION_RATE,
             COST_BASE_YEAR,
+            get_unit_cost_inflation_rate_pct,
             unit_cost_inflation_factor,
             unit_cost_inflation_years,
         )
     except ImportError:
         from .cost_calculator import (
-            ANNUAL_UNIT_COST_INFLATION_RATE,
             COST_BASE_YEAR,
+            get_unit_cost_inflation_rate_pct,
             unit_cost_inflation_factor,
             unit_cost_inflation_years,
         )
     years = unit_cost_inflation_years()
     factor = unit_cost_inflation_factor()
-    rate_pct = ANNUAL_UNIT_COST_INFLATION_RATE * 100.0
+    rate_pct = get_unit_cost_inflation_rate_pct()
     as_of_year = date.today().year
     if years <= 0:
         return (
@@ -402,22 +403,20 @@ _MAINT_METHOD_EXCLUDE_ITEMS = {
     },
 }
 
-_CAPITAL_SOFT_FEE_ROWS = (
-    ("Project Management (10%)", 0.10),
-    ("Permitting (15%)", 0.15),
-    ("Engineering (18%)", 0.18),
-)
+# Soft-fee rows are matched by base name; the shown label carries the % (e.g.
+# "Engineering (18%)"), so the % can change without breaking row matching.
+_CAPITAL_SOFT_FEE_NAMES = ("Project Management", "Permitting", "Engineering")
 _MAINT_SOFT_FEE_ROWS = (
-    ("Project Management (10%)", 0.10),
-    ("Reporting (2%)", 0.02),
-    ("Engineering (18%)", 0.18),
+    ("Project Management", 0.10),
+    ("Reporting", 0.02),
+    ("Engineering", 0.18),
 )
 _CAPITAL_SOFT_LABELS = frozenset(
     {
         "Subtotal",
         "subtotal_with_fees",
         "Capital Total Cost",
-        *(label for label, _ in _CAPITAL_SOFT_FEE_ROWS),
+        *_CAPITAL_SOFT_FEE_NAMES,
     },
 )
 _MAINT_SOFT_LABELS = frozenset(
@@ -425,9 +424,25 @@ _MAINT_SOFT_LABELS = frozenset(
         "Subtotal Maintenance Cost ($)",
         "Subtotal with Admin Fees",
         "Annual Grand Maintenance Cost",
-        *(label for label, _ in _MAINT_SOFT_FEE_ROWS),
+        *(name for name, _ in _MAINT_SOFT_FEE_ROWS),
     },
 )
+_PCT_SUFFIX_RE = re.compile(r"\s*\([^()]*%\)\s*$")
+
+
+def _base_row_label(label) -> str:
+    """Row label without a trailing percent, e.g. 'Engineering (18%)' → 'Engineering'."""
+    return _PCT_SUFFIX_RE.sub("", str(label)).strip()
+
+
+def _capital_soft_fee_rows():
+    """[(name, rate)] for capital soft costs from the user-editable percents."""
+    try:
+        from mar_dss.app.callbacks.cost_calculator import get_capital_soft_cost_pcts
+    except ImportError:
+        from .cost_calculator import get_capital_soft_cost_pcts
+    pcts = get_capital_soft_cost_pcts()
+    return [(name, pcts[name] / 100.0) for name in _CAPITAL_SOFT_FEE_NAMES]
 
 
 def _parse_cost_float(value, default=0.0):
@@ -468,7 +483,7 @@ def _row_label_text(row, label_col="Row Label"):
 def _is_editable_cost_line_row(row, soft_labels, label_col="Row Label"):
     """True for bill-of-quantity rows (not soft-cost / total rows)."""
     label = _row_label_text(row, label_col)
-    if label in soft_labels:
+    if _base_row_label(label) in soft_labels:
         return False
     return bool(_row_item_name(row))
 
@@ -487,20 +502,39 @@ def _apply_unit_overrides_to_display_df(df, overrides, label_col="Row Label"):
     return df
 
 
-def _extract_unit_overrides_from_display_df(df, soft_labels, label_col="Row Label"):
-    """Build Item → {Unit Cost $} from editable line rows."""
+def _extract_unit_overrides_from_display_df(df, soft_labels, label_col="Row Label", catalog_unit_costs=None):
+    """Build Item → {Unit Cost $} from editable line rows.
+
+    With *catalog_unit_costs* (Item → current catalog price), only rows the user
+    changed are kept, so unchanged rows still follow the inflation rate.
+    """
     overrides = {}
     if df is None or df.empty:
         return overrides
+    catalog = catalog_unit_costs or {}
     for i in df.index:
         row = df.loc[i].to_dict()
         if not _is_editable_cost_line_row(row, soft_labels, label_col):
             continue
         item = _row_item_name(row)
-        overrides[item] = {
-            "Unit Cost $": _parse_cost_float(row.get("Unit Cost $")),
-        }
+        value = _parse_cost_float(row.get("Unit Cost $"))
+        if item in catalog and abs(value - catalog[item]) < 0.005:
+            continue
+        overrides[item] = {"Unit Cost $": value}
     return overrides
+
+
+def _catalog_unit_costs():
+    """Item → Unit Cost $ from the last cost-model run (catalog × inflation)."""
+    raw = _coerce_stored_dataframe(dash_storage.get_data("capital_costs_calculations_df"))
+    if raw is None or raw.empty or "Item" not in raw.columns or "Unit Cost $" not in raw.columns:
+        return {}
+    out = {}
+    for _, row in raw.iterrows():
+        item = _row_item_name(row.to_dict())
+        if item:
+            out[item] = _parse_cost_float(row.get("Unit Cost $"))
+    return out
 
 
 def _recompute_method_costs_from_units(
@@ -529,7 +563,7 @@ def _recompute_method_costs_from_units(
         for i in df.index:
             row = df.loc[i].to_dict()
             label = _row_label_text(row, label_col)
-            if label in soft_labels:
+            if _base_row_label(label) in soft_labels:
                 continue
             item = _row_item_name(row)
             if not item:
@@ -549,15 +583,24 @@ def _recompute_method_costs_from_units(
         with_fees = line_sum + fees_sum
         for i in df.index:
             label = _row_label_text(df.loc[i].to_dict(), label_col)
+            base = _base_row_label(label)
             if label == subtotal_label:
                 df.at[i, col] = line_sum
             elif label in (fees_subtotal_label, grand_total_label):
                 df.at[i, col] = with_fees
             else:
-                for fee_label, rate in soft_fee_rows:
-                    if label == fee_label:
+                for fee_name, rate in soft_fee_rows:
+                    if base == fee_name:
                         df.at[i, col] = line_sum * rate
                         break
+
+    # Keep soft-fee labels in step with the current percents.
+    if label_col in df.columns:
+        rates = dict(soft_fee_rows)
+        for i in df.index:
+            base = _base_row_label(_row_label_text(df.loc[i].to_dict(), label_col))
+            if base in rates:
+                df.at[i, label_col] = f"{base} ({rates[base] * 100:g}%)"
     return df
 
 
@@ -567,7 +610,7 @@ def _recompute_capital_display_df(df, label_col="Row Label"):
         _CAPITAL_COST_COLS,
         _CAPITAL_METHOD_EXCLUDE_ITEMS,
         _CAPITAL_SOFT_LABELS,
-        _CAPITAL_SOFT_FEE_ROWS,
+        _capital_soft_fee_rows(),
         subtotal_label="Subtotal",
         fees_subtotal_label="subtotal_with_fees",
         grand_total_label="Capital Total Cost",
@@ -778,57 +821,30 @@ def _editable_cost_datatable(df, table_id, summary_styles):
 
 
 def _cost_summary_single_value(text):
-    """Centered single total for Cost Summary cards."""
-    return html.Div(
-        text,
-        style={
-            "fontSize": "1.25rem",
-            "fontWeight": "700",
-            "color": "#1c2833",
-            "fontVariantNumeric": "tabular-nums",
-            "letterSpacing": "-0.01em",
-            "textAlign": "center",
-            "width": "100%",
-        },
-    )
+    """Single total for a Cost Summary card (7.1-style value text)."""
+    return html.P(text, className="fw-semibold mb-0", style={"fontSize": "1rem"})
 
 
 def _cost_summary_option_rows(rows):
-    """Neat label / value rows for Surface Recharge, Injection, Dry Well."""
-    children = []
-    for i, (label, value) in enumerate(rows):
-        children.append(
+    """Label / value rows (muted label left, value right), as on the 7.1 option cards."""
+    text_style = {"fontSize": "1rem"}
+    return html.Div(
+        [
             html.Div(
                 [
-                    html.Div(
-                        label,
-                        style={
-                            "fontSize": "0.7rem",
-                            "fontWeight": "700",
-                            "letterSpacing": "0.05em",
-                            "textTransform": "uppercase",
-                            "color": "#6c757d",
-                            "marginBottom": "0.15rem",
-                        },
-                    ),
-                    html.Div(
+                    html.Span(label, className="text-muted", style=text_style),
+                    html.Span(
                         value,
-                        style={
-                            "fontSize": "0.92rem",
-                            "fontWeight": "600",
-                            "color": "#1c2833",
-                            "fontVariantNumeric": "tabular-nums",
-                            "lineHeight": "1.25",
-                        },
+                        className="fw-semibold text-end",
+                        style={**text_style, "fontVariantNumeric": "tabular-nums"},
                     ),
                 ],
-                style={
-                    "padding": "0.5rem 0",
-                    "borderBottom": ("1px solid #e8ecef" if i < len(rows) - 1 else "none"),
-                },
-            ),
-        )
-    return html.Div(children, style={"width": "100%", "textAlign": "left"})
+                className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
+            )
+            for label, value in rows
+        ],
+        style={"width": "100%"},
+    )
 
 
 def _format_cost_summary_display(cost_data, cost_type, selected_technology, not_feasible_options):
@@ -959,7 +975,11 @@ def _build_npv_panel(npv_df, not_feasible_options):
     )
     table = dash_table.DataTable(
         data=npv_df.to_dict("records"),
-        columns=[{"name": col, "id": col} for col in npv_df.columns],
+        # Header text only; the column ids keep the internal "... Pond ..." key.
+        columns=[
+            {"name": str(col).replace("Surface Recharge Pond", "Surface Recharge"), "id": col}
+            for col in npv_df.columns
+        ],
         style_cell=datatable_base_style_cell(textAlign="left"),
         style_header=datatable_base_style_header(),
         style_data=datatable_computed_data_style(whiteSpace="normal", height="auto"),
@@ -1156,6 +1176,87 @@ def _sync_pumped_infiltration_always_on():
 def _sync_max_infiltration_area_always_on():
     """Max recharge area is always 70% of MAR site (no UI)."""
     dash_storage.set_data("max_infiltration_area", _DEFAULT_MAX_INFILTRATION_AREA_FRACTION)
+
+
+def _current_inflation_rate_pct() -> float:
+    try:
+        from mar_dss.app.callbacks.cost_calculator import get_unit_cost_inflation_rate_pct
+    except ImportError:
+        from .cost_calculator import get_unit_cost_inflation_rate_pct
+    return get_unit_cost_inflation_rate_pct()
+
+
+def _soft_cost_input_id(name: str) -> str:
+    """Input id for a capital soft-cost percent, e.g. 'capital-soft-cost-project-management-input'."""
+    return f"capital-soft-cost-{name.lower().replace(' ', '-')}-input"
+
+
+def _cost_setting_input(label, input_id, value, tooltip):
+    """Small labelled % input for the Capital Cost Table settings row."""
+    return dbc.Col(
+        [
+            html.Label(label, htmlFor=input_id, title=tooltip, className="small fw-bold mb-1"),
+            dbc.InputGroup(
+                [
+                    dbc.Input(
+                        id=input_id,
+                        type="number",
+                        value=value,
+                        min=0,
+                        max=100,
+                        step=0.1,
+                        debounce=True,
+                        size="sm",
+                        style={"backgroundColor": "#fff8e1"},
+                    ),
+                    dbc.InputGroupText("%", className="py-0"),
+                ],
+                size="sm",
+            ),
+        ],
+        xs=6,
+        md=3,
+    )
+
+
+def _capital_cost_settings_row():
+    """Editable inflation rate and soft-cost percents shown above the Capital Cost Table."""
+    try:
+        from mar_dss.app.callbacks.cost_calculator import COST_BASE_YEAR, get_capital_soft_cost_pcts
+    except ImportError:
+        from .cost_calculator import COST_BASE_YEAR, get_capital_soft_cost_pcts
+    pcts = get_capital_soft_cost_pcts()
+    inputs = [
+        _cost_setting_input(
+            "Inflation Rate (per year)",
+            "capital-inflation-rate-input",
+            _current_inflation_rate_pct(),
+            f"Annual escalation applied to {COST_BASE_YEAR} catalog unit costs for each full year after "
+            f"{COST_BASE_YEAR} (compound).",
+        ),
+    ]
+    for name in _CAPITAL_SOFT_FEE_NAMES:
+        inputs.append(
+            _cost_setting_input(
+                name,
+                _soft_cost_input_id(name),
+                pcts[name],
+                f"{name} cost as a percent of the capital line-item subtotal.",
+            ),
+        )
+    return html.Div(
+        [
+            dbc.Row(inputs, className="g-2"),
+            html.Small(
+                f"Edit the yellow fields to change the rates. The inflation rate escalates the "
+                f"{COST_BASE_YEAR} catalog unit costs for each full year after {COST_BASE_YEAR} "
+                "(unit costs you type into the table are kept as entered). Project Management, "
+                "Permitting, and Engineering are percents of the line-item subtotal.",
+                className="text-muted d-block mt-1",
+            ),
+        ],
+        className="mb-3",
+    )
 
 
 def setup_cost_callbacks(app):
@@ -1498,7 +1599,10 @@ def setup_cost_callbacks(app):
                 dash.no_update,
                 dash.no_update,
             )
+        return _compute_cost_outputs()
 
+    def _compute_cost_outputs():
+        """Run the cost model and build Cost Summary cards and cost tables (8 outputs)."""
         cost_calculator = None
         try:
             from mar_dss.app.callbacks.analysis_callbacks import (
@@ -1673,6 +1777,7 @@ def setup_cost_callbacks(app):
         ]
         capital_cost_table = html.Div(
             [
+                _capital_cost_settings_row(),
                 html.Div(
                     [
                         dbc.Button(
@@ -1687,8 +1792,9 @@ def setup_cost_callbacks(app):
                             },
                         ),
                         html.Span(
-                            "Yellow Unit Cost $ cells are editable (2026 catalog × "
-                            "2.5%/yr inflation). Number of Units is calculated and not editable.",
+                            f"Yellow Unit Cost $ cells are editable (2026 catalog × "
+                            f"{_current_inflation_rate_pct():g}%/yr inflation). "
+                            "Number of Units is calculated and not editable.",
                             className="small fw-bold",
                         ),
                     ],
@@ -1892,7 +1998,12 @@ def setup_cost_callbacks(app):
             if not _is_editable_cost_line_row(row, soft_labels, label_col):
                 df.at[i, "Unit Cost $"] = None
         _recompute_capital_display_df(df, label_col=label_col)
-        overrides = _extract_unit_overrides_from_display_df(df, soft_labels, label_col)
+        overrides = _extract_unit_overrides_from_display_df(
+            df,
+            soft_labels,
+            label_col,
+            catalog_unit_costs=_catalog_unit_costs(),
+        )
         dash_storage.set_data(_CAPITAL_UNIT_OVERRIDES_KEY, overrides)
         totals = _totals_from_display_df(df, _CAPITAL_COST_COLS, "Capital Total Cost", label_col)
         dash_storage.set_data(
@@ -1936,3 +2047,52 @@ def setup_cost_callbacks(app):
         if rebuilt is None:
             return (dash.no_update,) * 7
         return rebuilt
+
+    # Inflation rate and soft-cost percents (inputs above the Capital Cost Table)
+    @app.callback(
+        Output("capital-cost-display", "children", allow_duplicate=True),
+        Output("annual-maintenance-cost-display", "children", allow_duplicate=True),
+        Output("npv-20-years-display", "children", allow_duplicate=True),
+        Output("capital-cost-table-content", "children", allow_duplicate=True),
+        Output("maintenance-cost-table-content", "children", allow_duplicate=True),
+        Output("npv-table-content", "children", allow_duplicate=True),
+        Output("cost-economics-revision", "data", allow_duplicate=True),
+        Output("unit-cost-inflation-note", "children", allow_duplicate=True),
+        Input("capital-inflation-rate-input", "value"),
+        *[Input(_soft_cost_input_id(name), "value") for name in _CAPITAL_SOFT_FEE_NAMES],
+        prevent_initial_call=True,
+    )
+    def on_cost_settings_changed(inflation_pct, *soft_pcts):
+        """Save the entered rates (blank / invalid entries keep the previous value) and recalculate."""
+        try:
+            from mar_dss.app.callbacks.cost_calculator import (
+                CAPITAL_SOFT_COST_PCTS_KEY,
+                MAX_COST_PERCENT,
+                UNIT_COST_INFLATION_RATE_PCT_KEY,
+                get_capital_soft_cost_pcts,
+            )
+        except ImportError:
+            from .cost_calculator import (
+                CAPITAL_SOFT_COST_PCTS_KEY,
+                MAX_COST_PERCENT,
+                UNIT_COST_INFLATION_RATE_PCT_KEY,
+                get_capital_soft_cost_pcts,
+            )
+
+        def _pct_or_none(value):
+            try:
+                pct = float(value)
+            except (TypeError, ValueError):
+                return None
+            return pct if math.isfinite(pct) and 0 <= pct <= MAX_COST_PERCENT else None
+
+        rate = _pct_or_none(inflation_pct)
+        if rate is not None:
+            dash_storage.set_data(UNIT_COST_INFLATION_RATE_PCT_KEY, rate)
+        pcts = get_capital_soft_cost_pcts()
+        for name, value in zip(_CAPITAL_SOFT_FEE_NAMES, soft_pcts, strict=False):
+            pct = _pct_or_none(value)
+            if pct is not None:
+                pcts[name] = pct
+        dash_storage.set_data(CAPITAL_SOFT_COST_PCTS_KEY, pcts)
+        return _compute_cost_outputs()

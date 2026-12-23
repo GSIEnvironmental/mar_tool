@@ -29,7 +29,7 @@ _NPV_VALUE_COLS = (
     "Dry Wells Net Present Value ($)",
 )
 
-# Model recharge volumes are computed in ft³/yr; convert to acre-ft for $/acre-ft/yr metrics.
+# Model recharge volumes are computed in ft³/yr; convert to acre-ft for $/acre-ft metrics.
 _FT3_PER_ACRE_FT = 43560.0
 
 MAR_ENGINEERING_OPTIONS = ("Surface Recharge", "Injection Well", "Dry Well")
@@ -60,7 +60,7 @@ _OPTION_CARD_STYLE = {
 
 
 def _annual_recharged_volume_acre_ft(option_name):
-    """Annual recharged volume (acre-ft/yr) for a MAR option from the decision graph."""
+    """Annual recharged volume (acre-ft) for a MAR option from the decision graph."""
     graph = dash_storage.get_data("decision_graph")
     if graph is None:
         return 0.0
@@ -158,7 +158,7 @@ def _format_per_acre_ft(val):
     """Format a cost per acre-ft value to two significant figures."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
-    return f"${_format_plain_two_sig_figs(val)}/acre-ft/yr"
+    return f"${_format_plain_two_sig_figs(val)}/acre-ft"
 
 
 def _round_to_nearest(val, step):
@@ -174,14 +174,14 @@ def _format_per_acre_ft_range(val):
     high = val * _COST_RANGE_HIGH_FACTOR
     low_r = _format_plain_two_sig_figs(low)
     high_r = _format_plain_two_sig_figs(high)
-    return f"${low_r} – ${high_r}/acre-ft/yr"
+    return f"${low_r} – ${high_r}/acre-ft"
 
 
 def _format_volume_acre_ft(val):
-    """Format annual recharge volume in acre-ft/yr to two significant figures."""
+    """Format annual recharge volume in acre-ft to two significant figures."""
     if val is None or not math.isfinite(val) or val <= 0:
         return "—"
-    return f"{_format_plain_two_sig_figs(val)} acre-ft/yr"
+    return f"{_format_plain_two_sig_figs(val)} acre-ft"
 
 
 def _recharge_percentage(option_name):
@@ -353,10 +353,60 @@ def _option_metric_row(label, value, *, highlight=False):
     )
 
 
+# Water Quality (Tab 4) checks whose triggered answers call for water treatment
+# (Q1 source contaminants = Yes; Q2 turbidity 5-20 or >20 NTU).
+_WATER_TREATMENT_CONSTRAINTS = frozenset({"Source Water Contaminants", "Clogging & Fouling Risks"})
+
+
+def _needs_water_treatment(soft_constraints):
+    """True when a Tab 4 Water Quality answer (not a data gap) triggers water treatment."""
+    for sc in soft_constraints or []:
+        if not isinstance(sc, dict) or sc.get("name") not in _WATER_TREATMENT_CONSTRAINTS:
+            continue
+        try:
+            response = int(sc.get("response") or 0)
+        except (TypeError, ValueError):
+            continue
+        penalties = sc.get("penalty") or []
+        if isinstance(penalties, str):
+            penalties = [penalties]
+        data_gap = any("data gap" in str(p).lower() for p in penalties)
+        if response >= 1 and not data_gap:
+            return True
+    return False
+
+
+def _conditions_section(conditional_entry):
+    """Card note for a Conditionally Feasible option: points to Tab 7.3 for the warnings."""
+    children = [
+        html.Hr(className="my-2"),
+        html.P(
+            "This option has warnings and mitigation measures to review. "
+            "See Tab 7.3 (Analysis Details) for details.",
+            className="text-muted mb-2",
+            style={"fontSize": "0.9rem"},
+        ),
+    ]
+    if conditional_entry.get("water_treatment"):
+        children.append(
+            dbc.Alert(
+                [
+                    html.Strong("Note: "),
+                    "Water treatment costs (see Tab 4, Water Quality) are not included in this cost estimate.",
+                ],
+                color="warning",
+                className="py-2 px-2 mb-0",
+                style={"fontSize": "0.9rem"},
+            ),
+        )
+    return children
+
+
 def _build_engineering_options_summary(categorized_data):
     """Build option cards showing cost, recharge volume, and unit economics."""
     economics = _collect_engineering_option_economics()
     badges = _option_feasibility_badges(categorized_data)
+    conditional_by_name = {opt["name"]: opt for opt in categorized_data.get("conditional", [])}
     cards = []
 
     for econ in economics:
@@ -438,12 +488,17 @@ def _build_engineering_options_summary(categorized_data):
                                     style={"fontSize": "0.9rem", "letterSpacing": "0.05em"},
                                 ),
                                 _option_metric_row(
-                                    "Capital Cost / Volume/Year",
+                                    "Capital Cost / Volume",
                                     capital_unit_display,
                                 ),
                                 _option_metric_row(
-                                    "O&M Cost / Volume/Year",
+                                    "Annual O&M Cost / Volume",
                                     maintenance_unit_display,
+                                ),
+                                *(
+                                    _conditions_section(conditional_by_name.get(name, {}))
+                                    if badge_label == "Conditionally Feasible"
+                                    else []
                                 ),
                             ],
                             style={"backgroundColor": style["bg"], "padding": "1rem"},
@@ -744,12 +799,14 @@ def _categorize_options(results, filters):
             )
             recommended_count += 1
         elif status == "Conditionally Recommended":
+            option_soft = (filters.get(option_name) or {}).get("soft", []) if filters else []
             conditional.append(
                 {
                     "name": option_name,
                     "cost": cost_str,
                     "benefit": f"{benefit_score:.0f}",
                     "requirements": ", ".join(mitigations) if mitigations else "Additional review required",
+                    "water_treatment": _needs_water_treatment(option_soft),
                 },
             )
         elif status == "Recommended with Warnings":
@@ -863,6 +920,17 @@ def _prepare_constraints_data(results, filters, constraint_type=None):
     return sorted(all_constraints), constraint_data, detail_data
 
 
+# Four-color scheme for the Hydrogeologic Constraints chart.
+_SIMPLIFIED_RESPONSE_COLORS = {
+    -1: "#808080",  # Grey: Not Applicable
+    0: "#28a745",  # Green: Acceptable
+    1: "#28a745",  # Green: Acceptable (with additional cost)
+    2: "#fd7e14",  # Orange: Warning
+    3: "#fd7e14",  # Orange: Warning (mitigation needed)
+    4: "#dc3545",  # Red: Reject
+}
+
+
 def _create_constraints_heatmap(results, filters, constraint_type=None, title=None, is_dark=False):
     """Create the constraints heatmap chart and legend for a specific constraint type."""
     sorted_constraints, constraint_data, detail_data = _prepare_constraints_data(results, filters, constraint_type)
@@ -919,15 +987,13 @@ def _create_constraints_heatmap(results, filters, constraint_type=None, title=No
                 or _RESPONSE_LABELS.get(response_level, f"Response {response_level}"),
             )
 
-    # Create color mapping for response levels
-    color_map = {
-        -1: "#808080",  # Grey for irrelevant
-        0: "#28a745",  # Dark Green
-        1: "#90ee90",  # Light Green
-        2: "#ffc107",  # Yellow/Gold
-        3: "#fd7e14",  # Orange
-        4: "#dc3545",  # Red
-    }
+    # Hydrogeologic chart uses four colors: Acceptable (0–1), Warning (2–3),
+    # Reject (4), Not Applicable (−1). Other charts keep one color per level.
+    simplified = constraint_type == "hydrogeologic"
+    if simplified:
+        color_map = dict(_SIMPLIFIED_RESPONSE_COLORS)
+    else:
+        color_map = {level: _get_response_color(level) for level in (-1, 0, 1, 2, 3, 4)}
 
     # Map response levels to colors
     marker_colors = [color_map.get(level, "#cccccc") for level in response_levels]
@@ -1094,97 +1160,48 @@ def _create_constraints_heatmap(results, filters, constraint_type=None, title=No
         },
     )
 
-    # Create legend
+    # Create legend ("—" marks Not Applicable, matching the chart)
+    if simplified:
+        legend_items = [
+            (_SIMPLIFIED_RESPONSE_COLORS[0], "0–1: Acceptable", False),
+            (_SIMPLIFIED_RESPONSE_COLORS[2], "2–3: Warning", False),
+            (_SIMPLIFIED_RESPONSE_COLORS[4], "4: Reject", False),
+            (_SIMPLIFIED_RESPONSE_COLORS[-1], "—: Not Applicable", True),
+        ]
+    else:
+        legend_items = [
+            (_get_response_color(0), "0: Acceptable", False),
+            (_get_response_color(1), "1: Acceptable With Additional Cost", False),
+            (_get_response_color(2), "2: Warning", False),
+            (_get_response_color(3), "3: Mitigation Needed", False),
+            (_get_response_color(4), "4: Reject", False),
+            (_get_response_color(-1), "—: Not Applicable", True),
+        ]
+
+    legend_children = []
+    for color, text, muted in legend_items:
+        legend_children.append(
+            html.Span(
+                "",
+                style={
+                    "display": "inline-block",
+                    "width": "20px",
+                    "height": "20px",
+                    "backgroundColor": color,
+                    "marginRight": "8px",
+                    "border": "1px solid #666666" if muted else "1px solid white",
+                    "borderRadius": "50%",  # Make it a circle
+                    "verticalAlign": "middle",
+                    **({"opacity": "0.4"} if muted else {}),
+                },
+            ),
+        )
+        legend_children.append(html.Small(text, className="text-muted" if muted else "me-4"))
+
     legend = html.Div(
         [
             html.Div(
-                [
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(0),
-                            "marginRight": "8px",
-                            "border": "1px solid white",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                        },
-                    ),
-                    html.Small("0: Acceptable", className="me-4"),
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(1),
-                            "marginRight": "8px",
-                            "border": "1px solid white",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                        },
-                    ),
-                    html.Small("1: Acceptable With Additional Cost", className="me-4"),
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(2),
-                            "marginRight": "8px",
-                            "border": "1px solid white",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                        },
-                    ),
-                    html.Small("2: Warning", className="me-4"),
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(3),
-                            "marginRight": "8px",
-                            "border": "1px solid white",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                        },
-                    ),
-                    html.Small("3: Mitigation Needed", className="me-4"),
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(4),
-                            "marginRight": "8px",
-                            "border": "1px solid white",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                        },
-                    ),
-                    html.Small("4: Reject", className="me-4"),
-                    html.Span(
-                        "",
-                        style={
-                            "display": "inline-block",
-                            "width": "20px",
-                            "height": "20px",
-                            "backgroundColor": _get_response_color(-1),
-                            "marginRight": "8px",
-                            "border": "1px solid #666666",
-                            "borderRadius": "50%",  # Make it a circle
-                            "verticalAlign": "middle",
-                            "opacity": "0.4",
-                        },
-                    ),
-                    html.Small("-1: Not Applicable", className="text-muted"),
-                ],
+                legend_children,
                 className="d-flex align-items-center justify-content-center flex-wrap",
             ),
         ],
@@ -1695,7 +1712,7 @@ def _create_spider_plots(dss_results, categorized_data):
             "Hydrogeologic",
             "Water Quality",
             "Capital Cost Efficiency",
-            "Maintenance Cost Efficiency",
+            "Annual O&M Cost Efficiency",
             "NPV Efficiency",
             "Annual Capital Cost Per Acre-ft",
         ]
@@ -1708,27 +1725,28 @@ def _create_spider_plots(dss_results, categorized_data):
             cost_per_acre_ft_efficiency,
         ]
 
-        # Create categories with scores (score below category name, centered)
+        # Axis labels: wrapped names so long labels are not clipped at the plot edge.
+        # Plotly breaks lines only on <br> (not "\n").
+        wrapped_names = {
+            "Annual Capital Cost Per Acre-ft": "Annual Capital Cost<br>Per Acre-ft",
+        }
+
+        # Create categories with scores (score on the same line as the name)
         categories_with_scores = []
         for category, score in zip(categories, values, strict=True):
             style = get_score_style(score)
+            name = wrapped_names.get(category, category)
+            score_html = f'<span style="color:{style["color"]};">{score:.0f}%</span>'
             if category == "Annual Capital Cost Per Acre-ft":
                 if cost_per_acre_ft_val > 0:
                     label = (
-                        f"{category}\n"
-                        f'<span style="color:{style["color"]};">{score:.0f}%</span> '
-                        f'<span style="color:#495057;">'
-                        f"\n(${cost_per_acre_ft_val:,.1f}/acre-ft/yr)"
-                        f"</span>"
+                        f"{name} {score_html}"
+                        f'<br><span style="color:#495057;">(${cost_per_acre_ft_val:,.1f}/acre-ft)</span>'
                     )
                 else:
-                    label = (
-                        f"{category}\n"
-                        f'<span style="color:{style["color"]};">{score:.0f}%</span> '
-                        f'<span style="color:#000;">N/A</span>'
-                    )
+                    label = f'{name} {score_html} <span style="color:#000;">N/A</span>'
             else:
-                label = f'{category}\n<span style="color:{style["color"]};">{score:.0f}%</span>'
+                label = f"{name} {score_html}"
             categories_with_scores.append(label)
 
         # Close the polygon by adding the first point at the end
@@ -1785,7 +1803,7 @@ def _create_spider_plots(dss_results, categorized_data):
             paper_bgcolor="white",
             showlegend=False,
             height=350,
-            margin={"l": 80, "r": 80, "t": 100, "b": 80},
+            margin={"l": 100, "r": 100, "t": 100, "b": 80},
             title={
                 "text": option_name,
                 "x": 0.5,

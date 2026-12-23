@@ -8,7 +8,50 @@ import mar_dss.app.utils.data_storage as dash_storage
 # Catalog unit costs in this module are priced in COST_BASE_YEAR dollars.
 # At runtime they are escalated to the current calendar year.
 COST_BASE_YEAR = 2026
-ANNUAL_UNIT_COST_INFLATION_RATE = 0.025  # 2.5% per year
+ANNUAL_UNIT_COST_INFLATION_RATE = 0.025  # default: 2.5% per year
+
+# User-editable cost settings (Capital Cost Table on 7.2), stored per project.
+UNIT_COST_INFLATION_RATE_PCT_KEY = "unit_cost_inflation_rate_pct"
+CAPITAL_SOFT_COST_PCTS_KEY = "capital_soft_cost_pcts"
+DEFAULT_UNIT_COST_INFLATION_RATE_PCT = ANNUAL_UNIT_COST_INFLATION_RATE * 100.0
+# Soft costs as % of the capital line-item subtotal (row name → percent).
+DEFAULT_CAPITAL_SOFT_COST_PCTS = {
+    "Project Management": 10.0,
+    "Permitting": 15.0,
+    "Engineering": 18.0,
+}
+MAX_COST_PERCENT = 100.0
+
+
+def _valid_percent(value, default: float) -> float:
+    """Return *value* as a percent in [0, MAX_COST_PERCENT], else *default*."""
+    try:
+        pct = float(value)
+    except (TypeError, ValueError):
+        return float(default)
+    if not np.isfinite(pct) or pct < 0 or pct > MAX_COST_PERCENT:
+        return float(default)
+    return pct
+
+
+def get_unit_cost_inflation_rate_pct() -> float:
+    """User-entered annual unit-cost inflation rate (%), default 2.5."""
+    return _valid_percent(
+        dash_storage.get_data(UNIT_COST_INFLATION_RATE_PCT_KEY),
+        DEFAULT_UNIT_COST_INFLATION_RATE_PCT,
+    )
+
+
+def get_capital_soft_cost_pcts() -> dict:
+    """Project Management / Permitting / Engineering percents (user-editable)."""
+    stored = dash_storage.get_data(CAPITAL_SOFT_COST_PCTS_KEY)
+    stored = stored if isinstance(stored, dict) else {}
+    return {name: _valid_percent(stored.get(name), default) for name, default in DEFAULT_CAPITAL_SOFT_COST_PCTS.items()}
+
+
+def capital_soft_cost_label(name: str, pct: float) -> str:
+    """Row label shown in the Capital Cost Table, e.g. ``Engineering (18%)``."""
+    return f"{name} ({pct:g}%)"
 
 
 def unit_cost_inflation_years(as_of: date | None = None) -> int:
@@ -18,9 +61,10 @@ def unit_cost_inflation_years(as_of: date | None = None) -> int:
 
 
 def unit_cost_inflation_factor(as_of: date | None = None) -> float:
-    """Compound inflation factor: ``(1 + 2.5%) ** years_since_2026``."""
+    """Compound inflation factor: ``(1 + rate) ** years_since_2026`` (rate user-editable)."""
     years = unit_cost_inflation_years(as_of)
-    return float((1.0 + ANNUAL_UNIT_COST_INFLATION_RATE) ** years)
+    rate = get_unit_cost_inflation_rate_pct() / 100.0
+    return float((1.0 + rate) ** years)
 
 
 def inflate_2026_unit_cost(cost_2026, as_of: date | None = None) -> float:
@@ -650,11 +694,11 @@ class CostCalculator:
         ]
 
         # Escalate catalog Unit Cost $ from COST_BASE_YEAR to the current year
-        # (2.5%/yr compound). Soft-cost % rows are added below and are not inflated.
+        # (user-editable %/yr, compound). Soft-cost % rows are added below and are not inflated.
         years = unit_cost_inflation_years()
         factor = unit_cost_inflation_factor()
         dash_storage.set_data("unit_cost_base_year", COST_BASE_YEAR)
-        dash_storage.set_data("unit_cost_inflation_rate", ANNUAL_UNIT_COST_INFLATION_RATE)
+        dash_storage.set_data("unit_cost_inflation_rate", get_unit_cost_inflation_rate_pct() / 100.0)
         dash_storage.set_data("unit_cost_inflation_years", years)
         dash_storage.set_data("unit_cost_inflation_factor", factor)
         df["Unit Cost $"] = pd.to_numeric(df["Unit Cost $"], errors="coerce").fillna(0.0) * factor
@@ -681,6 +725,11 @@ class CostCalculator:
             ],
         }
 
+        # Soft costs: user-editable % of the line-item subtotal (labels show the %).
+        soft_rows = [
+            (capital_soft_cost_label(soft_name, pct), pct / 100.0)
+            for soft_name, pct in get_capital_soft_cost_pcts().items()
+        ]
         for recharge_method in ["Surface Recharge Pond", "Injection Wells", "Dry Wells"]:
             name = recharge_method + " Cost ($)"
             col = line_cost.copy()
@@ -689,15 +738,11 @@ class CostCalculator:
             df[name] = col
             subtotal = df[name].sum()
             df.loc["Subtotal", name] = subtotal
-            df.loc["Project Management (10%)", name] = subtotal * 0.1
-            df.loc["Permitting (15%)", name] = subtotal * 0.15
-            df.loc["Engineering (18%)", name] = subtotal * 0.18
+            for soft_label, rate in soft_rows:
+                df.loc[soft_label, name] = subtotal * rate
 
-            df.loc["subtotal_with_fees", name] = (
-                df.loc["Subtotal", name]
-                + df.loc["Project Management (10%)", name]
-                + df.loc["Permitting (15%)", name]
-                + df.loc["Engineering (18%)", name]
+            df.loc["subtotal_with_fees", name] = df.loc["Subtotal", name] + sum(
+                df.loc[soft_label, name] for soft_label, _ in soft_rows
             )
             df.loc["Capital Total Cost", name] = df.loc["subtotal_with_fees", name]
 

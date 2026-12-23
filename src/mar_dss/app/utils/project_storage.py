@@ -130,6 +130,9 @@ def build_project_storage_defaults() -> dict[str, Any]:
         ],
         "sediment_removal_needed": "no",
         "sediment_removal_user_set": False,
+        # Capital Cost Table settings (7.2): inflation %/yr and soft-cost percents
+        "unit_cost_inflation_rate_pct": 2.5,
+        "capital_soft_cost_pcts": {"Project Management": 10.0, "Permitting": 15.0, "Engineering": 18.0},
         "storage_needed": "no",
         "storage_pond_values": [],
         "pumped_storage_values": [],

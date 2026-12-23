@@ -360,7 +360,7 @@ def create_default_parameters_help_modal():
                             _help_eq("η"),
                             " below ",
                             _help_eq("η_min"),
-                            " in the hard Recharge Efficiency check (feasibility help, Stage 3).",
+                            " in the soft Recharge Efficiency check (feasibility help, Stage 4).",
                         ],
                         className="mb-3",
                     ),
@@ -392,8 +392,8 @@ def create_default_parameters_help_modal():
                             ", topsoil is treated as limiting and the operational "
                             "groundwater-depth floor is raised to that layer’s bottom. "
                             "Soft constraints affected include Vadose zone infiltration "
-                            "and Surface recharge suitability; hard Recharge Efficiency "
-                            "fails if spreading area collapses to zero.",
+                            "and Surface recharge suitability; soft Recharge Efficiency "
+                            "warns if spreading area collapses to zero.",
                         ],
                         className="mb-3",
                     ),
@@ -441,7 +441,7 @@ def create_default_parameters_help_modal():
                             html.Strong("Minimum recharge efficiency "),
                             _help_eq("η_min"),
                             " (%). ",
-                            "Hard Recharge Efficiency requires ",
+                            "Soft Recharge Efficiency warns unless ",
                             _help_eq("η ≥ η_min"),
                             " for the option under test, where ",
                             _help_eq("η"),
@@ -478,7 +478,7 @@ def create_default_parameters_help_modal():
                             _help_eq("N = minimum of ceil(V_day / Q_well) and N_max,inj"),
                             " for injection-well sizing (feasibility help Stage 2b). "
                             "Truncation below the hydrologic need reduces annual "
-                            "injection recharge and can fail hard Recharge Efficiency.",
+                            "injection recharge and can trigger the Recharge Efficiency warning.",
                         ],
                         className="mb-3",
                     ),
@@ -491,7 +491,7 @@ def create_default_parameters_help_modal():
                             _help_eq("N = minimum of ceil(V_day / Q_well) and N_max,dw"),
                             " for dry-well sizing (feasibility help Stage 2b). "
                             "Truncation below the hydrologic need reduces annual "
-                            "dry-well recharge and can fail hard Recharge Efficiency.",
+                            "dry-well recharge and can trigger the Recharge Efficiency warning.",
                         ],
                         className="mb-3",
                     ),
@@ -1175,7 +1175,7 @@ def create_initial_hydrologic_feasibility_help_modal():
                             _help_eq("Q_well"),
                             ", which can reduce ",
                             _help_eq("η"),
-                            " and fail Recharge Efficiency.",
+                            " and trigger the Recharge Efficiency warning.",
                         ],
                         className="mb-3",
                     ),
@@ -1224,8 +1224,8 @@ def create_initial_hydrologic_feasibility_help_modal():
                     ),
                     html.P(
                         "These sized volumes—surface spreading, injection, and dry "
-                        "well—are the inputs to the rechargeable percentages used by hard "
-                        "Recharge Efficiency and by soft Surface recharge suitability in "
+                        "well—are the inputs to the rechargeable percentages used by the soft "
+                        "Recharge Efficiency and Surface recharge suitability checks in "
                         "the stages that follow.",
                         className="mb-3",
                     ),
@@ -1240,23 +1240,20 @@ def create_initial_hydrologic_feasibility_help_modal():
                             "those options, every ",
                             html.Strong("hydrogeologic"),
                             " hard constraint returns either pass or fail, plus a short "
-                            "explanation. This Initial Feasibility screen uses only "
-                            "hydrogeologic hard checks—principally Physical surface "
-                            "rechargeability (Surface Recharge fails on confined sites) "
-                            "and Recharge Efficiency. Water-quality hard checks "
-                            "(vadose contaminant impact, target aquifer anthropogenic "
-                            "contaminants) are ",
-                            html.Strong("not"),
-                            " included here; they are applied later on the Analysis / "
-                            "Water Quality path. Recharge Efficiency passes when that "
-                            "option’s rechargeable percentage meets or exceeds the "
-                            "Default Parameters minimum, that is ",
+                            "explanation. The hydrogeologic hard check is Physical surface "
+                            "rechargeability (Surface Recharge fails on confined sites). "
+                            "Recharge Efficiency is a soft check (Stage 4): it gives a "
+                            "Warning unless the option’s rechargeable percentage meets or "
+                            "exceeds the Default Parameters minimum, that is ",
                             _help_eq("η ≥ η_min"),
                             ", where ",
                             _help_eq("η"),
                             " is the percent of annual source water the option can recharge and ",
                             _help_eq("η_min"),
-                            " is the required minimum. Any hard failure is decisive for the traffic light in Stage 5.",
+                            " is the required minimum. Water-quality checks (vadose contaminant "
+                            "impact, target aquifer anthropogenic contaminants) are soft "
+                            "warnings applied on the Analysis / Water Quality path, not here. "
+                            "Any hard failure is decisive for the traffic light in Stage 5.",
                         ],
                         className="mb-3",
                     ),
