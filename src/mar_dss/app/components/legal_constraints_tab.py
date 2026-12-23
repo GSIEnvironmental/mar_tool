@@ -549,8 +549,8 @@ def create_ai_regulations_permits_content():
         dbc.Alert(
             [
                 html.Div(
-                    "Build a regulatory and permitting prompt from the Project Location "
-                    "set on (1) Overview, then paste it into your preferred AI model. "
+                    "Build a regulatory and permitting prompt from the Recharge Site "
+                    "coordinates on the (1) Overview map, then paste it into your preferred AI model. "
                     "Results are generated as an HTML file that can be opened in any "
                     "browser.",
                     className="mb-0",
@@ -568,7 +568,7 @@ def create_ai_regulations_permits_content():
                 dbc.CardBody(
                     [
                         html.Small(
-                            "Uses Project Location from the Overview tab. Create the prompt, "
+                            "Uses the Recharge Site coordinates from the Overview map. Create the prompt, "
                             "then paste it into your preferred AI model.",
                             className="text-muted d-block mb-2",
                         ),
@@ -596,7 +596,7 @@ def create_ai_regulations_permits_content():
                             id="mar-regs-prompt-display",
                             value="",
                             readOnly=True,
-                            placeholder=("Click Build Prompt to generate the text for the Overview project location…"),
+                            placeholder=("Click Build Prompt to generate the text for the Recharge Site coordinates…"),
                             style={
                                 "width": "100%",
                                 "minHeight": "220px",
@@ -612,7 +612,7 @@ def create_ai_regulations_permits_content():
             className="mb-3",
         ),
         dbc.Tooltip(
-            "Create the regulations prompt using Overview Project Location",
+            "Create the regulations prompt using the Recharge Site coordinates",
             target="build-mar-regs-prompt-btn",
             placement="top",
         ),

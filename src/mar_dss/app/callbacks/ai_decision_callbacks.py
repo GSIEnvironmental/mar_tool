@@ -13,7 +13,6 @@ from mar_dss.app.callbacks.ai_engineering_decision import (
     build_engineering_decision_prompt,
     summarize_project_context,
 )
-from mar_dss.app.callbacks.ai_environment import _location_text
 
 data_storage = dash_storage
 
@@ -22,37 +21,23 @@ def setup_ai_decision_callbacks(app):
     """Register callbacks for AI-Powered Analysis sub-tab."""
 
     @app.callback(
-        Output("ai-decision-location-input", "value"),
-        [
-            Input("project-location-store", "data"),
-            Input("ai-decision-location-input", "id"),
-        ],
-        prevent_initial_call=False,
-    )
-    def sync_ai_decision_location_from_project(store_location, _component_id):
-        return _location_text(store_location or data_storage.get_data("project_location"))
-
-    @app.callback(
         [
             Output("ai-decision-prompt-display", "value"),
             Output("ai-decision-prompt-feedback", "children"),
         ],
         Input("build-ai-decision-prompt-btn", "n_clicks"),
-        State("ai-decision-location-input", "value"),
         prevent_initial_call=True,
     )
-    def build_ai_decision_prompt_display(n_clicks, location):
+    def build_ai_decision_prompt_display(n_clicks):
         if not n_clicks:
             return dash.no_update, dash.no_update
 
+        # Located by the Recharge Site marker coordinates (Overview map).
         context = summarize_project_context()
-        loc = _location_text(location) or _location_text(context.get("project_location"))
-        if loc:
-            context["project_location"] = loc
-        elif not context.get("project_location"):
+        if not context.get("recharge_site_coordinates"):
             return "", dbc.Alert(
-                "Set Project Location on the Overview tab for better context, "
-                "or enter a location above before building the prompt.",
+                "Place the Recharge Site marker on the Overview map so the prompt can use "
+                "its coordinates, then build the prompt again.",
                 color="warning",
                 className="py-2 mb-0 small",
             )

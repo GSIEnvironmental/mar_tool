@@ -9,8 +9,11 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, dash_table, html
 
 import mar_dss.app.utils.data_storage as dash_storage
+from mar_dss.app.callbacks.ai_engineering_decision import (
+    recharge_site_coordinates,
+    recharge_site_location_text,
+)
 from mar_dss.app.callbacks.ai_environment import (
-    _location_text,
     build_mar_factors_prompt,
 )
 from mar_dss.app.components.environmental_impact_tab import (
@@ -574,25 +577,25 @@ def setup_environmental_impact_callbacks(app):
             Output("mar-prompt-feedback", "children"),
         ],
         Input("build-mar-factors-prompt-btn", "n_clicks"),
-        State("project-location-store", "data"),
         prevent_initial_call=True,
     )
-    def build_mar_factors_prompt_display(n_clicks, store_location):
-        """Fill the prompt textarea using Overview Project Location."""
+    def build_mar_factors_prompt_display(n_clicks):
+        """Fill the prompt textarea using the Recharge Site coordinates."""
         if not n_clicks:
             return dash.no_update, dash.no_update
 
-        location = _location_text(store_location) or _location_text(dash_storage.get_data("project_location"))
+        location = recharge_site_location_text(recharge_site_coordinates())
         if not location:
             return "", dbc.Alert(
-                "Set Project Location on the (1) Overview tab before building the prompt.",
+                "Place the Recharge Site marker on the Overview map so the prompt can use its "
+                "coordinates, then build the prompt again.",
                 color="warning",
                 className="py-2 mb-0 small",
             )
 
         prompt = build_mar_factors_prompt(location)
         feedback = html.Small(
-            f"Prompt ready for {location}. Click Copy Prompt, then paste it into your preferred AI model.",
+            f"Prompt ready for the {location}. Click Copy Prompt, then paste it into your preferred AI model.",
             className="text-success",
         )
         return prompt, feedback

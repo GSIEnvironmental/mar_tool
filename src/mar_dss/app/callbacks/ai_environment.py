@@ -56,22 +56,28 @@ def build_mar_factors_prompt(location):
     if not location:
         raise ValueError("Location is required.")
 
+    site = f"the {location}" if "°" in location else location  # recharge-site coordinates
     html_instructions = downloadable_html_deliverable_instructions(
         f"MAR Environmental, Ecological, and Cultural Factors — {location}",
-        context_line=f"Project location: {location}",
+        context_line=f"Location: {location}",
     )
 
     return textwrap.dedent(
         "\n        **ROLE:** Multidisciplinary Managed Aquifer Recharge (MAR) Project Planning Expert "
         "(Hydrogeologist, Ecologist, Community Engagement Specialist).\n"
         "        **GOAL:** Generate a comprehensive, *prioritized* list of *actionable* data points, metrics, or "
-        f"factors that *must* be collected and analyzed for an MAR project at **{location}**. The focus is strictly "
+        f"factors that *must* be collected and analyzed for an MAR project at **{site}**. The focus is strictly "
         "on **Environmental, Ecological, and Cultural impacts and viability** relevant to the specified geographic "
         "context.\n"
         "\n"
         f"        **LOCATION:** {location}\n"
-        "        **CONTEXT CONSTRAINT:** All data points/factors must be relevant to the unique geographic, "
-        f"regulatory, and ecological context of the {location} area.\n"
+        + (
+        "        **COORDINATES:** The location is given as latitude/longitude (WGS84). First identify the "
+        "county, state, and local jurisdictions (including the water district and watershed) that contain these "
+        "coordinates, and use them throughout.\n" if "°" in location else ""
+        )
+        + "        **CONTEXT CONSTRAINT:** All data points/factors must be relevant to the unique geographic, "
+        f"regulatory, and ecological context of the area around the {location}.\n"
         "\n"
         "        **TASK INSTRUCTIONS (Follow Step-by-Step):**\n"
         "        1.  **Environmental Factors (Geochemistry):** Identify critical factors and actionable data points "

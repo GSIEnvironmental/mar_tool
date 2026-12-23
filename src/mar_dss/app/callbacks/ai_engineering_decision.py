@@ -12,7 +12,6 @@ import pandas as pd
 
 import mar_dss.app.utils.data_storage as dash_storage
 from mar_dss.app.callbacks.ai_environment import (
-    _location_text,
     downloadable_html_deliverable_instructions,
 )
 
@@ -21,8 +20,9 @@ logger = logging.getLogger(__name__)
 ENGINEERING_OPTIONS = ("Surface Recharge", "Injection Well", "Dry Well")
 
 # Keys included in AI context (no dollar amounts or unit prices).
+# The prompt locates the project by the recharge-site coordinates (Overview map
+# Recharge Site marker), not by the Tab 1 Project Location place name.
 _CONTEXT_KEYS = (
-    "project_location",
     "project_name",
     "analysis_date",
     "mar_purpose",
@@ -225,6 +225,28 @@ def _summarize_dss_results(dss_results: Any) -> dict | None:
     return summary or None
 
 
+def recharge_site_coordinates() -> tuple[float, float] | None:
+    """(lat, lon) of the Recharge Site marker, or None when it has not been placed."""
+    try:
+        lat = float(dash_storage.get_data("water_map_recharge_lat"))
+        lon = float(dash_storage.get_data("water_map_recharge_lon"))
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(lat) and math.isfinite(lon)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+def recharge_site_location_text(coords: tuple[float, float] | None) -> str:
+    """Readable recharge-site location, e.g. 'recharge site at 38.68330° N, 121.88162° W'."""
+    if coords is None:
+        return ""
+    lat, lon = coords
+    lat_txt = f"{abs(lat):.5f}° {'N' if lat >= 0 else 'S'}"
+    lon_txt = f"{abs(lon):.5f}° {'E' if lon >= 0 else 'W'}"
+    return f"recharge site at {lat_txt}, {lon_txt} (latitude {lat:.5f}, longitude {lon:.5f})"
+
+
 def summarize_project_context() -> dict:
     """Build a JSON-safe snapshot of project data from all tabs."""
     storage = dash_storage.get_data_storage() or {}
@@ -254,16 +276,22 @@ def summarize_project_context() -> dict:
     if dss_summary:
         context["dss_rule_based_results"] = dss_summary
 
-    location = _location_text(context.get("project_location"))
-    if location:
-        context["project_location"] = location
+    coords = recharge_site_coordinates()
+    location = recharge_site_location_text(coords)
+    if coords is not None:
+        context["recharge_site_coordinates"] = {
+            "latitude": round(coords[0], 6),
+            "longitude": round(coords[1], 6),
+            "datum": "WGS84 (decimal degrees)",
+        }
+        context["recharge_site_location"] = location
 
     context["_cost_data_policy"] = (
         "MAR DSS internal unit prices, cost estimates, NPV, and totals are intentionally "
         "excluded. Use engineering_quantity_bill and engineering_quantities_from_model for "
         "scope only. Research location-specific capital and O&M costs independently from "
         "public sources, regional bid data, and industry references for "
-        f"{location or 'the project location'}."
+        f"{location or 'the recharge site'}."
     )
 
     return context
@@ -272,13 +300,13 @@ def summarize_project_context() -> dict:
 def build_engineering_decision_prompt(context: dict | None = None) -> str:
     """Build the MAR engineering-option scoring prompt for an external AI model."""
     context = context if context is not None else summarize_project_context()
-    location = _location_text(context.get("project_location")) or "unspecified location"
+    location = context.get("recharge_site_location") or "unspecified location"
     context_json = json.dumps(context, indent=2, default=str)
 
     options_list = ", ".join(f'"{name}"' for name in ENGINEERING_OPTIONS)
     html_instructions = downloadable_html_deliverable_instructions(
         f"MAR Engineering Option Analysis Report — {location}",
-        context_line=f"Project location: {location}",
+        context_line=f"Location: {location}",
     )
 
     return textwrap.dedent(

@@ -20,6 +20,8 @@ def _location_display(location):
         raise ValueError("Location is required.")
     if re.search(r"\b(united states|usa|u\.s\.)\b", location, re.I):
         return location
+    if "°" in location:  # recharge-site coordinates
+        return f"the {location}, in the United States"
     return f"{location}, United States"
 
 
@@ -31,7 +33,7 @@ def build_mar_regulations_prompt(location):
     location_us = _location_display(location)
     html_instructions = downloadable_html_deliverable_instructions(
         f"MAR Regulatory and Permitting Factors — {location}",
-        context_line=f"Project location: {location}",
+        context_line=f"Location: {location}",
     )
 
     return textwrap.dedent(
@@ -45,7 +47,12 @@ def build_mar_regulations_prompt(location):
         "specified geographic context.\n"
         "\n"
         f"        **LOCATION:** {location}\n"
-        "\n"
+        + (
+        "        **COORDINATES:** The location is given as latitude/longitude (WGS84). First identify the "
+        "county, state, and local jurisdictions (including the water district and watershed) that contain these "
+        "coordinates, and use them throughout.\n" if "°" in location else ""
+        )
+        + "\n"
         "        **CONTEXT CONSTRAINT:** All regulations, permits, agencies, and legal considerations must be "
         "directly relevant to the geographic, hydrogeologic, land-use, and regulatory context of the specified "
         "location. Do not provide generic national guidance unless it specifically applies to the project "

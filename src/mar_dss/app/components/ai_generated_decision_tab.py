@@ -7,14 +7,10 @@ Prompt-builder only — in-app Gemini API generation has been removed.
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-import mar_dss.app.utils.data_storage as dash_storage
-from mar_dss.app.callbacks.ai_environment import _normalize_stored_string
 
 
 def create_ai_generated_decision_content():
     """Create content for AI-Powered Analysis sub-tab (prompt builder)."""
-    project_location = _normalize_stored_string(dash_storage.get_data("project_location"))
-
     return html.Div(
         [
             html.H3("AI-Powered Analysis", className="mb-2"),
@@ -36,33 +32,6 @@ def create_ai_generated_decision_content():
                 ],
                 color="light",
                 className="border mb-3 py-2",
-            ),
-            dbc.Card(
-                [
-                    dbc.CardHeader(
-                        "Project Location",
-                        className="fw-bold bg-primary text-white py-2",
-                    ),
-                    dbc.CardBody(
-                        [
-                            html.Label("Project Location", className="fw-bold small mb-1"),
-                            dbc.Input(
-                                id="ai-decision-location-input",
-                                type="text",
-                                value=project_location,
-                                placeholder="City, State or City, Country",
-                                size="sm",
-                                className="mb-1",
-                            ),
-                            html.Small(
-                                "Included in the prompt context; synced from Overview",
-                                className="text-muted",
-                            ),
-                        ],
-                        className="p-3",
-                    ),
-                ],
-                className="mb-3",
             ),
             dbc.Card(
                 [
@@ -115,11 +84,6 @@ def create_ai_generated_decision_content():
                     ),
                 ],
                 className="mb-3",
-            ),
-            dbc.Tooltip(
-                "Plain-language place name included in the prompt",
-                target="ai-decision-location-input",
-                placement="top",
             ),
             dbc.Tooltip(
                 "Create the analysis prompt from current project data",
