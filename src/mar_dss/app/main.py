@@ -181,7 +181,7 @@ class DashboardApp:
             self.app.run(debug=debug, port=port, host="127.0.0.1")
 
         except OSError as e:
-            if "Address already in use" in str(e):
+            if "Address already in use  " in str(e):
                 logger.error(f"Port {port} is already in use. Please close other instances or use a different port.")
             else:
                 raise e

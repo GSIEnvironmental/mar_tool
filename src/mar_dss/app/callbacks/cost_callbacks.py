@@ -15,6 +15,10 @@ from dash import MATCH, Input, Output, State, dash_table, dcc, html
 from dash.dash_table.Format import Format, Scheme
 
 import mar_dss.app.utils.data_storage as dash_storage
+from mar_dss.app.components.environmental_impact_tab import (
+    SEDIMENT_REMOVAL_USER_SET_KEY,
+    sync_sediment_removal_default,
+)
 from mar_dss.app.utils.cost_storage import (
     CAPITAL_COST_TOTAL_KEYS,
     MAINTENANCE_COST_TOTAL_KEYS,
@@ -1154,20 +1158,6 @@ def _sync_max_infiltration_area_always_on():
     dash_storage.set_data("max_infiltration_area", _DEFAULT_MAX_INFILTRATION_AREA_FRACTION)
 
 
-def _sediment_removal_needed():
-    """True when sediment removal is needed (Yes). Migrates legacy remove flag."""
-    needed = dash_storage.get_data("sediment_removal_needed")
-    if needed in ("yes", "no"):
-        return needed == "yes"
-    # Legacy: remove_sediment_removal_pond True meant exclude pond
-    remove = dash_storage.get_data("remove_sediment_removal_pond")
-    if remove is True:
-        dash_storage.set_data("sediment_removal_needed", "no")
-        return False
-    dash_storage.set_data("sediment_removal_needed", "yes")
-    return True
-
-
 def setup_cost_callbacks(app):
     """Set up all cost-related callbacks."""
 
@@ -1384,26 +1374,25 @@ def setup_cost_callbacks(app):
     @app.callback(
         Output("sediment-removal-needed-radio", "value"),
         [
+            Input("top-tabs", "active_tab"),
             Input("sediment-removal-needed-radio", "value"),
             Input("sediment-removal-needed-radio", "id"),
         ],
         prevent_initial_call=False,
     )
-    def handle_sediment_removal_needed(value, component_id):
-        """Save whether sediment removal is needed prior to recharge."""
+    def handle_sediment_removal_needed(_active_tab, value, component_id):
+        """Default from Water Quality turbidity (>5 NTU → Yes); a user choice overrides it."""
         ctx = dash.callback_context
+        trigger = ctx.triggered[0]["prop_id"] if ctx.triggered else ""
 
-        if not ctx.triggered:
-            needed = "yes" if _sediment_removal_needed() else "no"
-            dash_storage.set_data("sediment_removal_needed", needed)
-            # Keep legacy key in sync for older cost paths
-            dash_storage.set_data("remove_sediment_removal_pond", needed == "no")
-            return needed
+        if trigger != "sediment-removal-needed-radio.value" or value not in ("yes", "no"):
+            # Page load / tab switch: show the turbidity default unless the user overrode it.
+            return sync_sediment_removal_default()
 
-        current = value if value in ("yes", "no") else "yes"
-        dash_storage.set_data("sediment_removal_needed", current)
-        dash_storage.set_data("remove_sediment_removal_pond", current == "no")
-        return current
+        dash_storage.set_data(SEDIMENT_REMOVAL_USER_SET_KEY, True)
+        dash_storage.set_data("sediment_removal_needed", value)
+        dash_storage.set_data("remove_sediment_removal_pond", value == "no")
+        return value
 
     @app.callback(
         Output("sediment-removal-target-display", "children"),
@@ -1432,12 +1421,12 @@ def setup_cost_callbacks(app):
             needed = dash_storage.get_data("storage_needed")
             if needed not in ("yes", "no"):
                 values = dash_storage.get_data("storage_pond_values") or []
-                needed = "yes" if (not values) or ("storage_pond_construction" in values) else "no"
+                needed = "yes" if "storage_pond_construction" in values else "no"
             dash_storage.set_data("storage_needed", needed)
             _sync_storage_pumped_conveyance(needed == "yes")
             return needed
 
-        current = value if value in ("yes", "no") else "yes"
+        current = value if value in ("yes", "no") else "no"
         dash_storage.set_data("storage_needed", current)
         _sync_storage_pumped_conveyance(current == "yes")
         return current
@@ -1450,9 +1439,9 @@ def setup_cost_callbacks(app):
     ]
 
     @app.callback(
-        Output("infiltration-method-checklist", "value"),
+        Output("infiltration-method-checklist", "data"),
         [
-            Input("infiltration-method-checklist", "value"),
+            Input("infiltration-method-checklist", "data"),
             Input("infiltration-method-checklist", "id"),
         ],
         prevent_initial_call=False,

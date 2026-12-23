@@ -3,7 +3,7 @@ Engineering Options tab component.
 """
 
 import dash_bootstrap_components as dbc
-from dash import html
+from dash import dcc, html
 
 import mar_dss.app.utils.data_storage as dash_storage
 from mar_dss.app.utils.tab_tooltips import tab_nav_id, tab_tooltip
@@ -309,7 +309,9 @@ def create_engineering_help_modals():
                     "Choose whether sediment removal (for example a pond or filter) "
                     "is needed before recharge. When Yes, capital and maintenance "
                     "costs for sediment removal are included; when No, those line "
-                    "items are zeroed.",
+                    "items are zeroed. It defaults to Yes when Water Quality question 2 "
+                    "(source-water turbidity) is 5-20 NTU or >20 NTU, and to No otherwise, "
+                    "until you choose Yes or No here yourself.",
                     className="text-muted mb-3",
                 ),
                 html.H6("Removal target (automatic)", className="fw-bold mb-2"),
@@ -561,7 +563,11 @@ def create_engineering_elements_content():
                                             "Help: design volume and peak equations",
                                         ),
                                         html.P(
-                                            "Design event volume = max monthly volume ÷ number of events (ft³/day)",
+                                            "The MAR project design will be based on the maximum daily volume of " \
+                                            "water potentially available for MAR. Use this section to calculate the " \
+                                            "maximum daily volume based on the maximum monthly volume entered on Tab 2 " \
+                                            "(Water Source), where: Design Event Volume = Maximum Monthly Volume ÷ Number " \
+                                            "of Events (ft³/day).",
                                             className="eng-hint",
                                         ),
                                         dbc.Row(
@@ -572,6 +578,10 @@ def create_engineering_elements_content():
                                                         _eng_metric(
                                                             "max-monthly-flow-display",
                                                             "0.0",
+                                                        ),
+                                                        html.Small(
+                                                            "Auto Populated From Tab 2 (Water Source)",
+                                                            className="eng-hint mb-0",
                                                         ),
                                                     ],
                                                     md=4,
@@ -592,7 +602,8 @@ def create_engineering_elements_content():
                                                             className="eng-input",
                                                         ),
                                                         html.Small(
-                                                            "e.g. 4 storms, or 30 for daily arrival",
+                                                            "e.g. 4 storms per month, or 30 events if the same volume of " \
+                                                            "reservoir water is available each day",
                                                             className="eng-hint mb-0",
                                                         ),
                                                     ],
@@ -650,19 +661,26 @@ def create_engineering_elements_content():
                                             className="eng-radio-stack",
                                         ),
                                         _eng_question("Conveyance Distance in Miles (Source → Recharge Site)"),
-                                        dbc.Input(
-                                            type="number",
-                                            id="conveyance-distance-miles-input",
-                                            debounce=True,
-                                            min=0,
-                                            step=0.01,
-                                            className="eng-input",
-                                            placeholder="miles",
-                                        ),
-                                        html.Small(
-                                            id="conveyance-distance-feet-display",
-                                            children="—",
-                                            className="eng-hint d-block mb-1",
+                                        # Miles box (narrow) with the feet equivalent to its right.
+                                        html.Div(
+                                            [
+                                                dbc.Input(
+                                                    type="number",
+                                                    id="conveyance-distance-miles-input",
+                                                    debounce=True,
+                                                    min=0,
+                                                    step=0.01,
+                                                    className="eng-input",
+                                                    placeholder="miles",
+                                                    style={"width": "8rem"},
+                                                ),
+                                                html.Small(
+                                                    id="conveyance-distance-feet-display",
+                                                    children="—",
+                                                    className="eng-hint mb-0 text-nowrap",
+                                                ),
+                                            ],
+                                            className="d-flex align-items-center gap-2 mb-1",
                                         ),
                                         html.Small(
                                             "Auto populated with the straight-line distance "
@@ -709,10 +727,16 @@ def create_engineering_elements_content():
                                                                     "value": "yes",
                                                                 },
                                                             ],
-                                                            value="yes",
+                                                            value="no",
                                                             id="sediment-removal-needed-radio",
                                                             inline=True,
                                                             className="eng-radio-inline",
+                                                        ),
+                                                        html.Small(
+                                                            "Auto defaults to \u201cYes\u201d if the turbidity "
+                                                            "of the source water specified on the Water Quality "
+                                                            "tab is >5 NTU. Can be overwritten.",
+                                                            className="eng-hint d-block mb-1",
                                                         ),
                                                         # Target auto from WQ turbidity
                                                         # (hidden; still synced for costing).
@@ -747,7 +771,7 @@ def create_engineering_elements_content():
                                                                     "value": "yes",
                                                                 },
                                                             ],
-                                                            value="yes",
+                                                            value="no",
                                                             id="storage-needed-radio",
                                                             inline=True,
                                                             className="eng-radio-inline",
@@ -769,38 +793,30 @@ def create_engineering_elements_content():
                                             "infiltration-method",
                                             "Help: surface, dry wells, injection wells",
                                         ),
-                                        _eng_question(
-                                            "Select which recharge methods you would like to evaluate.",
+                                        html.P(
+                                            "The tool will evaluate all 3 recharge methods:",
+                                            className="mb-1",
                                         ),
-                                        dbc.Checklist(
-                                            options=[
-                                                {
-                                                    "label": (
-                                                        "Surface or Shallow Subsurface Recharge Methods "
-                                                        "(e.g., Infiltration Basin, Ag MAR, Flood MAR, Infiltration "
-                                                        "Gallery, Sublaterals, Reverse Tile Drains)"
-                                                    ),
-                                                    "value": "infiltration_basin",
-                                                    "disabled": True,
-                                                },
-                                                {
-                                                    "label": "Dry Well(s)",
-                                                    "value": "dry_wells",
-                                                    "disabled": True,
-                                                },
-                                                {
-                                                    "label": "Injection Well(s)",
-                                                    "value": "injection_wells",
-                                                    "disabled": True,
-                                                },
+                                        html.Ul(
+                                            [
+                                                html.Li(
+                                                    "Surface or Shallow Subsurface Recharge Methods "
+                                                    "(e.g., Infiltration Basin, Ag MAR, Flood MAR, Infiltration "
+                                                    "Gallery, Sublaterals, Reverse Tile Drains)"
+                                                ),
+                                                html.Li("Dry Well(s)"),
+                                                html.Li("Injection Well(s)"),
                                             ],
-                                            value=[
+                                            className="mb-0",
+                                        ),
+                                        # Hidden: keeps the recharge-method storage sync callback running.
+                                        dcc.Store(
+                                            id="infiltration-method-checklist",
+                                            data=[
                                                 "infiltration_basin",
                                                 "dry_wells",
                                                 "injection_wells",
                                             ],
-                                            id="infiltration-method-checklist",
-                                            className="eng-radio-stack",
                                         ),
                                     ],
                                     className="eng-section eng-section-last",
@@ -869,11 +885,6 @@ def create_engineering_elements_content():
         dbc.Tooltip(
             "Whether a storage pond is needed before recharge",
             target="storage-needed-radio",
-            placement="top",
-        ),
-        dbc.Tooltip(
-            "Cost is estimated for all three recharge options (not user-selectable)",
-            target="infiltration-method-checklist",
             placement="top",
         ),
     ]

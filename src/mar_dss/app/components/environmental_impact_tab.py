@@ -530,7 +530,36 @@ def persist_wq_answer(storage_key: str, value) -> str:
     dash_storage.set_data(storage_key, choice)
     if storage_key == "wq_vadose_impacted":
         _sync_legacy_vadose_storage(choice)
+    if storage_key == "wq_source_turbidity":
+        sync_sediment_removal_default()
     return choice
+
+
+# Engineering tab "Is sediment removal needed?" follows source-water turbidity (Q2)
+# until the user picks Yes/No there themselves.
+SEDIMENT_REMOVAL_USER_SET_KEY = "sediment_removal_user_set"
+
+
+def sediment_removal_default_from_turbidity(turbidity) -> str:
+    """'yes' when source-water turbidity is above 5 NTU (5-20 or >20 NTU); otherwise 'no'."""
+    return "yes" if turbidity in (WQ_TURBIDITY_MOD, WQ_TURBIDITY_HIGH) else "no"
+
+
+def sync_sediment_removal_default() -> str:
+    """Store and return sediment_removal_needed ('yes'/'no').
+
+    Keeps the user's own choice when they have overwritten it on the Engineering tab;
+    otherwise applies the turbidity-based default.
+    """
+    current = dash_storage.get_data("sediment_removal_needed")
+    if dash_storage.get_data(SEDIMENT_REMOVAL_USER_SET_KEY) and current in ("yes", "no"):
+        needed = current
+    else:
+        needed = sediment_removal_default_from_turbidity(load_wq_answer("wq_source_turbidity"))
+    dash_storage.set_data("sediment_removal_needed", needed)
+    # Keep legacy key in sync for older cost paths
+    dash_storage.set_data("remove_sediment_removal_pond", needed == "no")
+    return needed
 
 
 def _wq_radio(question) -> dcc.RadioItems:

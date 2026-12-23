@@ -510,13 +510,10 @@ class CostCalculator:
             ]
 
         # ======== sediment removal pond ========
-        needed = dash_storage.get_data("sediment_removal_needed")
-        if needed is None:
-            # Legacy invert: remove_sediment_removal_pond True → not needed
-            remove_legacy = dash_storage.get_data("remove_sediment_removal_pond")
-            needed_yes = not bool(remove_legacy)
-        else:
-            needed_yes = needed == "yes"
+        # Turbidity-based default (>5 NTU → Yes) unless the user chose Yes/No on Engineering.
+        from mar_dss.app.components.environmental_impact_tab import sync_sediment_removal_default
+
+        needed_yes = sync_sediment_removal_default() == "yes"
 
         if needed_yes:
             trash_rack_price = 10000
