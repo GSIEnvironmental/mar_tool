@@ -811,7 +811,7 @@ def create_engineering_elements_content():
                         html.Div(
                             [
                                 html.Img(
-                                    src="assets/Engineering2.jpg",
+                                    src="assets/Engineering2.png",
                                     alt="Engineering",
                                     className="eng-side-image",
                                 ),
