@@ -13,7 +13,6 @@ def create_ai_generated_decision_content():
     """Create content for AI-Powered Analysis sub-tab (prompt builder)."""
     return html.Div(
         [
-            html.H3("AI-Powered Analysis", className="mb-2"),
             html.P(
                 "Build a prompt that summarizes MAR DSS project data for ranking "
                 "Surface Recharge, Injection Well, and Dry Well. Internal unit prices "
