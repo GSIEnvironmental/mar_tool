@@ -213,14 +213,14 @@ def _build_file_toolbar() -> html.Div:
                     id="btn-save",
                     color="outline-secondary",
                     size="sm",
-                    title="Download the project file (CSV)",
+                    title="Save the project, overwriting the file it was last saved to",
                 ),
                 dbc.Button(
                     [html.I(className="fas fa-file-export me-1"), "Save As..."],
                     id="btn-save-as",
                     color="outline-secondary",
                     size="sm",
-                    title="Download the project under a new file name",
+                    title="Choose a file name and location to save the project",
                 ),
                 dbc.Button(
                     [html.I(className="fas fa-info-circle me-1"), "About"],
@@ -651,11 +651,15 @@ def _build_root_layout() -> html.Div:
                 data=groundwater_store_initial,
                 storage_type="memory",
             ),
-            # Save, Save As and Generate Report send their files here, and the browser
-            # downloads them. This replaced the old desktop save dialogs, which only
-            # worked when the app ran on a local machine.
-            dcc.Download(id="download-project"),
+            # Generate Report sends its file here, and the browser downloads it.
             dcc.Download(id="download-report"),
+            # Save / Save As: the browser picks the file (Save As dialog) and keeps it, so
+            # later Saves overwrite that same file. See the save callbacks in
+            # main_callbacks.py. target = which file to write; payload = the content.
+            dcc.Store(id="project-save-target", data=None),
+            dcc.Store(id="project-save-payload", data=None),
+            dcc.Store(id="project-save-status", data=None),
+            dcc.Store(id="project-file-reset", data=None),
             # Bumped when stratigraphy / groundwater is copied into dash_storage (avoid
             # circular callbacks that write the same dcc.Store they listen to).
             dcc.Store(id="stratigraphy-dash-sync-ping", data=0),

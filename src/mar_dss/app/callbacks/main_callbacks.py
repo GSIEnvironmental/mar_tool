@@ -784,22 +784,21 @@ def setup_main_callbacks(app, dashboard_instance):
 
         return layer_cards, summary, layers_data, layers_data
 
-    def _default_project_filename():
-        data = dash_storage.get_data_storage() or {}
-        return data.get("filename") or (f"mar_dss_project_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+    def _download_project(filename, mode="download", ts=None):
+        """Build the project file and hand it to the browser to write.
 
-    def _download_project(filename):
-        """Send the project to the browser as a download.
-
-        The file is saved on the user's computer, not on the server.
+        The file is saved on the user's computer, not on the server. With
+        mode "handle" the browser writes it into the file the user picked in the
+        Save As dialog (overwriting it); with "download" it is downloaded.
         """
         content = _project_file_content(filename)
         dash_storage.set_data("workspace", "")
         dash_storage.set_data("filename", filename)
+        verb = "saved to" if mode == "handle" else "downloaded as"
         return (
             [
                 dbc.Alert(
-                    f"Project downloaded as {filename}",
+                    f"Project {verb} {filename}",
                     color="success",
                     className="mb-3",
                 ),
@@ -807,7 +806,7 @@ def setup_main_callbacks(app, dashboard_instance):
             create_overview_content(),
             filename,
             "overview",
-            {"content": content, "filename": filename},
+            {"content": content, "filename": filename, "mode": mode, "ts": ts},
         )
 
     def _download_project_error(e):
@@ -825,24 +824,150 @@ def setup_main_callbacks(app, dashboard_instance):
             dash.no_update,
         )
 
-    # Save button: download the project under its current file name
+    # Save / Save As (step 1, in the browser): pick the file to write.
+    # Save As always opens the browser's Save dialog so the user names the file.
+    # Save reuses the file picked last time, so it overwrites it instead of making
+    # "name (1).csv" copies; with no file picked yet it acts like Save As.
+    # Browsers without the File System Access API (Firefox, Safari) fall back to a
+    # download: Save As asks for a name, and the browser decides what to do with
+    # duplicate names.
+    app.clientside_callback(
+        """
+        async function(saveClicks, saveAsClicks) {
+            const dc = window.dash_clientside;
+            const ctx = dc.callback_context;
+            const trig = (ctx.triggered_id) ||
+                ((ctx.triggered && ctx.triggered[0] && ctx.triggered[0].prop_id) || "").split(".")[0];
+            if (!trig || !(saveClicks || saveAsClicks)) { return dc.no_update; }
+            const isSaveAs = trig === "btn-save-as";
+
+            function defaultName() {
+                const d = new Date(), p = (n) => String(n).padStart(2, "0");
+                return "mar_dss_project_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+                    "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".csv";
+            }
+            function withExtension(name) {
+                name = String(name || "").trim().replace(/[\\\\/:*?"<>|]/g, "_");
+                if (!name) { return ""; }
+                return /\\.(csv|json)$/i.test(name) ? name : name + ".csv";
+            }
+            const field = document.getElementById("project-path-input");
+            const suggested = withExtension((field && field.value) || "") || defaultName();
+
+            if (!isSaveAs && window.__marProjectFileHandle) {
+                return {mode: "handle", filename: window.__marProjectFileHandle.name, ts: Date.now()};
+            }
+            if (typeof window.showSaveFilePicker === "function") {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: suggested,
+                        types: [
+                            {description: "MAR project (CSV)", accept: {"text/csv": [".csv"]}},
+                            {description: "MAR project (JSON)", accept: {"application/json": [".json"]}},
+                        ],
+                    });
+                    window.__marProjectFileHandle = handle;
+                    return {mode: "handle", filename: handle.name, ts: Date.now()};
+                } catch (err) {
+                    if (err && err.name === "AbortError") { return dc.no_update; }  // user cancelled
+                    console.warn("Save dialog unavailable, downloading instead:", err);
+                }
+            }
+            let name = suggested;
+            if (isSaveAs) {
+                name = withExtension(window.prompt("Save project as:", suggested));
+                if (!name) { return dc.no_update; }
+            }
+            return {mode: "download", filename: name, ts: Date.now()};
+        }
+        """,
+        Output("project-save-target", "data"),
+        Input("btn-save", "n_clicks"),
+        Input("btn-save-as", "n_clicks"),
+        prevent_initial_call=True,
+    )
+
+    # Save / Save As (step 2, on the server): build the project file content.
     @app.callback(
         Output("main-content-flash", "children"),
         Output(main_tab_panel_id("overview"), "children", allow_duplicate=True),
         Output("project-path-input", "value", allow_duplicate=True),
         Output("top-tabs", "active_tab", allow_duplicate=True),
-        Output("download-project", "data"),
-        [Input("btn-save", "n_clicks")],
+        Output("project-save-payload", "data"),
+        Input("project-save-target", "data"),
         prevent_initial_call=True,
     )
-    def handle_save_project(n_clicks):
-        """Handle saving the current project."""
-        if not n_clicks:
+    def handle_save_project(target):
+        """Build the project file for the file the browser picked."""
+        if not isinstance(target, dict) or not target.get("filename"):
             return (dash.no_update,) * 5
+        filename = os.path.basename(str(target["filename"]))
+        if os.path.splitext(filename)[1].lower() not in (".csv", ".json"):
+            filename += ".csv"
+        mode = "handle" if target.get("mode") == "handle" else "download"
         try:
-            return _download_project(_default_project_filename())
+            return _download_project(filename, mode, target.get("ts"))
         except Exception as e:
             return _download_project_error(e)
+
+    # Save / Save As (step 3, in the browser): write the file.
+    app.clientside_callback(
+        """
+        async function(payload) {
+            const dc = window.dash_clientside;
+            if (!payload || typeof payload.content !== "string") { return dc.no_update; }
+            const type = /\\.json$/i.test(payload.filename) ? "application/json" : "text/csv";
+            try {
+                const handle = window.__marProjectFileHandle;
+                if (payload.mode === "handle" && handle) {
+                    const writable = await handle.createWritable();
+                    await writable.write(new Blob([payload.content], {type: type}));
+                    await writable.close();
+                } else {
+                    const url = URL.createObjectURL(new Blob([payload.content], {type: type}));
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = payload.filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+                }
+                return {ok: true, filename: payload.filename, ts: payload.ts};
+            } catch (err) {
+                window.__marProjectFileHandle = null;
+                dc.set_props("main-content-flash", {children: {
+                    type: "Alert", namespace: "dash_bootstrap_components",
+                    props: {
+                        children: "Error saving project: " + ((err && err.message) || err) +
+                            ". Click Save As to choose the file again.",
+                        color: "danger", className: "mb-3",
+                    },
+                }});
+                return {ok: false, ts: payload.ts};
+            }
+        }
+        """,
+        Output("project-save-status", "data"),
+        Input("project-save-payload", "data"),
+        prevent_initial_call=True,
+    )
+
+    # New, Open and Close start a different project, so forget the saved-to file:
+    # the next Save asks where to save instead of overwriting the old project.
+    app.clientside_callback(
+        """
+        function() {
+            window.__marProjectFileHandle = null;
+            return Date.now();
+        }
+        """,
+        Output("project-file-reset", "data"),
+        Input("btn-new", "n_clicks"),
+        Input("upload-project", "contents"),
+        Input("btn-close-confirm", "n_clicks"),
+        prevent_initial_call=True,
+    )
 
     # Callback for New button - create new project (clear lazy-mounted tabs so they reload)
     @app.callback(
@@ -1016,26 +1141,6 @@ def setup_main_callbacks(app, dashboard_instance):
         Input("btn-close-confirm", "n_clicks"),
         prevent_initial_call=True,
     )
-
-    # Save As button: download the project under a new, timestamped name
-    @app.callback(
-        Output("main-content-flash", "children", allow_duplicate=True),
-        Output(main_tab_panel_id("overview"), "children", allow_duplicate=True),
-        Output("project-path-input", "value", allow_duplicate=True),
-        Output("top-tabs", "active_tab", allow_duplicate=True),
-        Output("download-project", "data", allow_duplicate=True),
-        [Input("btn-save-as", "n_clicks")],
-        prevent_initial_call=True,
-    )
-    def handle_save_as_project(n_clicks):
-        """Download the project under a new file name."""
-        if not n_clicks:
-            return (dash.no_update,) * 5
-        try:
-            filename = f"mar_dss_project_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-            return _download_project(filename)
-        except Exception as e:
-            return _download_project_error(e)
 
     setup_overview_callbacks(app)
     # Client-side resize to force Leaflet/Mapbox to re-render when tab becomes visible
