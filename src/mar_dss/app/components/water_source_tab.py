@@ -1054,23 +1054,6 @@ def _create_optional_runoff_calculations_card():
                                 dbc.Tabs(
                                     [
                                         dbc.Tab(
-                                            label="Runoff Calculator",
-                                            id=tab_nav_id("curve-number"),
-                                            tab_id="curve-number",
-                                            children=create_curve_number_tab(),
-                                            label_style={
-                                                "color": "#ffffff",
-                                                "fontWeight": "bold",
-                                                "backgroundColor": "#28a745",
-                                                "border": "1px solid #28a745",
-                                            },
-                                            active_label_style={
-                                                "color": "#ffffff",
-                                                "backgroundColor": "#1e7e34",
-                                                "border": "1px solid #1e7e34",
-                                            },
-                                        ),
-                                        dbc.Tab(
                                             label="Watershed Information",
                                             id=tab_nav_id("runoff-calculator"),
                                             tab_id="runoff-calculator",
@@ -1087,9 +1070,26 @@ def _create_optional_runoff_calculations_card():
                                                 "border": "1px solid #a71e2a",
                                             },
                                         ),
+                                        dbc.Tab(
+                                            label="Runoff Calculator",
+                                            id=tab_nav_id("curve-number"),
+                                            tab_id="curve-number",
+                                            children=create_curve_number_tab(),
+                                            label_style={
+                                                "color": "#ffffff",
+                                                "fontWeight": "bold",
+                                                "backgroundColor": "#28a745",
+                                                "border": "1px solid #28a745",
+                                            },
+                                            active_label_style={
+                                                "color": "#ffffff",
+                                                "backgroundColor": "#1e7e34",
+                                                "border": "1px solid #1e7e34",
+                                            },
+                                        ),
                                     ],
                                     id="optional-runoff-tabs",
-                                    active_tab="curve-number",
+                                    active_tab="runoff-calculator",  # Watershed Information first: it gives the area
                                 ),
                                 tab_tooltip(
                                     "curve-number",

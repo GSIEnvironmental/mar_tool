@@ -982,6 +982,160 @@ def create_curve_number_selection_modal():
     ]
 
 
+def _simple_help_modal(modal_id, close_id, title, body):
+    """Small help popup with a Close button (same look as the other runoff help popups)."""
+    return dbc.Modal(
+        [
+            dbc.ModalHeader(dbc.ModalTitle(title), close_button=True),
+            dbc.ModalBody(body),
+            dbc.ModalFooter(dbc.Button("Close", id=close_id, color="secondary", className="ms-auto")),
+        ],
+        id=modal_id,
+        is_open=False,
+        size="lg",
+        scrollable=True,
+        backdrop=True,
+        keyboard=True,
+    )
+
+
+def create_rain_statistics_help_modal():
+    """Help popup for the Download Rain Statistics button."""
+    return _simple_help_modal(
+        "rain-statistics-help-modal",
+        "rain-statistics-help-close-btn",
+        "Download Rain Statistics Help",
+        [
+            html.P(
+                [
+                    html.Strong("What it does: "),
+                    "downloads design-storm rainfall depths for the latitude and longitude above from ",
+                    html.Strong("NOAA Atlas 14"),
+                    " (NOAA's Precipitation Frequency Data Server). The table that appears lists rainfall "
+                    "depth (inches) for storm durations from minutes to days and for return periods (average "
+                    "recurrence intervals) from 1 to 1,000 years.",
+                ],
+                className="mb-3",
+            ),
+            html.H6("What it is used for", className="fw-bold mb-2"),
+            html.P(
+                [
+                    "It gives you the design storm depth for the ",
+                    html.Strong("single-storm runoff"),
+                    " calculation, which is used to size engineering elements such as spreading ponds, "
+                    "diversions and site storage. It does not change any results by itself.",
+                ],
+                className="mb-3",
+            ),
+            html.H6("How to use it", className="fw-bold mb-2"),
+            html.Ol(
+                [
+                    html.Li(
+                        [
+                            "Enter the latitude and longitude, or check ",
+                            html.Strong("Use site coordinates"),
+                            ".",
+                        ]
+                    ),
+                    html.Li(["Click ", html.Strong("Download Rain Statistics"), "."]),
+                    html.Li(
+                        "Pick the row and column that match your design criteria, for example the 24-hour "
+                        "duration and 5-year return period."
+                    ),
+                    html.Li(
+                        [
+                            "Copy that depth into ",
+                            html.Strong("24-hour Rainfall (inches)"),
+                            " in the Runoff Calculations table. The runoff depth, ratio and volume then update.",
+                        ]
+                    ),
+                ],
+                className="mb-3 ps-3",
+            ),
+            html.P(
+                "Needs an internet connection. NOAA Atlas 14 covers most of the United States and its "
+                "territories; if no data is returned for your location, type a design storm depth into the "
+                "table directly.",
+                className="small text-muted mb-0",
+            ),
+        ],
+    )
+
+
+def create_monthly_rain_help_modal():
+    """Help popup for the Get Monthly Rainfall and Runoff button."""
+    return _simple_help_modal(
+        "monthly-rain-help-modal",
+        "monthly-rain-help-close-btn",
+        "Get Monthly Rainfall and Runoff Help",
+        [
+            html.P(
+                [
+                    html.Strong("What it does: "),
+                    "downloads the long-term average rainfall for each month at the latitude and longitude "
+                    "above from ",
+                    html.Strong("NASA POWER"),
+                    ", then estimates how much of that rain becomes runoff each month.",
+                ],
+                className="mb-3",
+            ),
+            html.H6("What it is used for", className="fw-bold mb-2"),
+            html.P(
+                [
+                    "It estimates how much stormwater runoff could be available as a ",
+                    html.Strong("recharge source"),
+                    " in a typical year, month by month. If you check ",
+                    html.Strong("Use Runoff For Recharge"),
+                    ", the monthly runoff volumes are copied into ",
+                    html.Strong("Volume Estimates"),
+                    " on the Water Source tab and used as the source water supply in the analysis.",
+                ],
+                className="mb-3",
+            ),
+            html.H6("How the runoff is estimated", className="fw-bold mb-2"),
+            html.Ol(
+                [
+                    html.Li(
+                        [
+                            "Each month's average rainfall is split into equal storms using ",
+                            html.Strong("Average number of rain events per month"),
+                            " (3 if left blank).",
+                        ]
+                    ),
+                    html.Li(
+                        [
+                            "The runoff from one storm is computed with the curve number method, using the ",
+                            html.Strong("Composite Curve Number"),
+                            " from the Runoff Calculations table.",
+                        ]
+                    ),
+                    html.Li(
+                        [
+                            "That runoff is multiplied by the number of storms and by the ",
+                            html.Strong("Area (acres)"),
+                            " to give the monthly runoff depth and volume (ft³/month).",
+                        ]
+                    ),
+                ],
+                className="mb-3 ps-3",
+            ),
+            html.H6("Before you click", className="fw-bold mb-2"),
+            html.Ul(
+                [
+                    html.Li("Fill in the Runoff Calculations table above, especially Composite Curve Number and Area."),
+                    html.Li("Enter the latitude and longitude, and the average number of rain events per month."),
+                ],
+                className="mb-3 ps-3",
+            ),
+            html.P(
+                "Needs an internet connection. Fewer, larger storms per month give more runoff than many small "
+                "ones, so this input has a large effect on the result.",
+                className="small text-muted mb-0",
+            ),
+        ],
+    )
+
+
 def create_runoff_calculations_help_modal():
     """Help modal describing Runoff Calculations table parameters and formulas."""
     help_items = [
@@ -1528,12 +1682,25 @@ def create_curve_number_tab():
                                             ),
                                             className="runoff-engineering-sync-card mb-3",
                                         ),
-                                        dbc.Button(
-                                            "Download Rain Statistics",
-                                            id="download-rain-statistics-btn",
-                                            color="secondary",
-                                            className="mb-3",
-                                            title="Fetch NOAA precipitation statistics for the coordinates entered",
+                                        html.Div(
+                                            [
+                                                dbc.Button(
+                                                    "Download Rain Statistics",
+                                                    id="download-rain-statistics-btn",
+                                                    color="primary",
+                                                    className="mb-3",
+                                                    title="Fetch NOAA precipitation statistics for the coordinates entered",
+                                                ),
+                                                html.Button(
+                                                    "?",
+                                                    id="rain-statistics-help-btn",
+                                                    type="button",
+                                                    className="mar-help-btn ms-2 mb-3",
+                                                    title="Help: what Download Rain Statistics is used for",
+                                                ),
+                                                create_rain_statistics_help_modal(),
+                                            ],
+                                            className="d-flex align-items-center",
                                         ),
                                         html.Div(id="rain-statistics-download-message", className="mb-2"),
                                         html.Div(id="runoff-calculations-content", className="mt-3"),
@@ -1608,7 +1775,7 @@ def create_curve_number_tab():
                                 dbc.CardHeader("Monthly Runoff Estimation", className="fw-bold bg-primary text-white"),
                                 dbc.CardBody(
                                     [
-                                        html.H5("Step 3 Estimate Annual Runoff", className="fw-bold mb-3"),
+                                        html.H5("Step 3 Estimate Monthly Runoff", className="fw-bold mb-3"),
                                         dbc.Row(
                                             [
                                                 dbc.Col(
@@ -1652,15 +1819,31 @@ def create_curve_number_tab():
                                             [
                                                 dbc.Col(
                                                     [
-                                                        dbc.Button(
-                                                            "Get Monthly Rainfall and Runoff",
-                                                            id="get-monthly-rain-btn",
-                                                            color="primary",
-                                                            className="mb-3",
-                                                            title=(
-                                                                "Compute monthly rainfall depth and runoff using "
-                                                                "storm statistics"
-                                                            ),
+                                                        html.Div(
+                                                            [
+                                                                dbc.Button(
+                                                                    "Get Monthly Rainfall and Runoff",
+                                                                    id="get-monthly-rain-btn",
+                                                                    color="primary",
+                                                                    className="mb-3",
+                                                                    title=(
+                                                                        "Compute monthly rainfall depth and runoff using "
+                                                                        "storm statistics"
+                                                                    ),
+                                                                ),
+                                                                html.Button(
+                                                                    "?",
+                                                                    id="monthly-rain-help-btn",
+                                                                    type="button",
+                                                                    className="mar-help-btn ms-2 mb-3",
+                                                                    title=(
+                                                                        "Help: what Get Monthly Rainfall and Runoff "
+                                                                        "is used for"
+                                                                    ),
+                                                                ),
+                                                                create_monthly_rain_help_modal(),
+                                                            ],
+                                                            className="d-flex align-items-center",
                                                         ),
                                                     ],
                                                     width="auto",

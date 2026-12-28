@@ -6,6 +6,8 @@ import contextlib
 import json
 import logging
 import os
+import shutil
+import tempfile
 
 import dash
 import dash_bootstrap_components as dbc
@@ -293,14 +295,33 @@ def get_monthly_rain(latitude, longitude):
         )
 
 
-def get_rain_data(lat, lon):
-    """Get rain data from NOAA Atlas 14 and return as DataFrame."""
-    file_path = download(lat=lat, lon=lon, units="english", data="depth", overwrite=True)
-    with open(file_path) as fidr:
-        lines = fidr.readlines()
+class RainStatisticsError(Exception):
+    """NOAA Atlas 14 returned no rain statistics; the message says why."""
 
-    # remove the file
-    os.remove(file_path)
+
+def get_rain_data(lat, lon):
+    """Get rain data from NOAA Atlas 14 and return as DataFrame.
+
+    Raises RainStatisticsError with NOAA's own message when NOAA has no data for
+    the location (for example "Selected location is not within a project area").
+    """
+    # Download into a private temporary folder: the app's working folder may not be
+    # writable, and on a shared server two users would otherwise overwrite each
+    # other's file (the file name is the same for every request).
+    tmp_dir = tempfile.mkdtemp(prefix="noaa_atlas14_")
+    try:
+        file_path = download(lat=lat, lon=lon, units="english", data="depth", parent=tmp_dir, overwrite=True)
+        with open(file_path) as fidr:
+            lines = fidr.readlines()
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    # NOAA answers an unsupported location with a short script, e.g.
+    #   result = 'none';  ErrorMsg = 'Error 3.0: Selected location is not within a project area';
+    for line in lines:
+        if "ErrorMsg" in line:
+            message = line.split("=", 1)[-1].strip().strip(";").strip().strip("'\"")
+            raise RainStatisticsError(message or "NOAA returned no data for this location.")
 
     readdata = False
     readheader = False
@@ -490,22 +511,56 @@ def _get_state_from_coords(lat, lon):
 
 
 def _delineate_watershed(region, lat, lon):
-    """Call SS-Delineate to get the watershed boundary as a GeoJSON FeatureCollection."""
-    url = f"{SS_DELINEATE_BASE}/delineate/features/{region}"
+    """Call SS-Delineate once and return its SS-Hydro delineation response.
+
+    The response holds the pour point and the watershed polygon (WGS84) and is the
+    input that SS-Hydro's /basin-characteristics/calculate endpoint expects.
+    (USGS's one-step SS-Hydro calculate-using-ssdelineate endpoint broke in 2026:
+    it returns HTTP 500 because SS-Hydro calls an SS-Delineate URL that no longer
+    exists, so the app now makes the two calls itself.)
+    """
+    url = f"{SS_DELINEATE_BASE}/delineate/sshydro/{region}"
     resp = requests.get(url, params={"lat": lat, "lon": lon}, timeout=120)
     resp.raise_for_status()
     return resp.json()
 
 
-def _get_basin_characteristics(region, lat, lon):
-    """Call SS-Hydro to compute basin characteristics (calls SS-Delineate internally).
+def _watershed_geojson(delineation):
+    """Pull the pour point and watershed polygon out of a delineation as one GeoJSON FeatureCollection."""
+    features = []
+    groups = (((delineation or {}).get("bcrequest") or {}).get("wsresp") or {}).get("featurecollection") or []
+    for group in groups:
+        for item in group if isinstance(group, list) else [group]:
+            collection = (item or {}).get("feature") or {}
+            features.extend(f for f in collection.get("features") or [] if f and f.get("geometry"))
+    return {"type": "FeatureCollection", "features": features}
+
+
+def _get_basin_characteristics(delineation):
+    """Call SS-Hydro to compute basin characteristics for a delineated watershed.
 
     Returns a list of dicts with keys: name, description, code, unit, value.
     """
-    url = f"{SS_HYDRO_BASE}/basin-characteristics/calculate-using-ssdelineate/"
-    resp = requests.post(url, params={"region": region, "lat": lat, "lon": lon}, timeout=120)
+    url = f"{SS_HYDRO_BASE}/basin-characteristics/calculate"
+    resp = requests.post(url, json=delineation, timeout=120)
     resp.raise_for_status()
     return resp.json()
+
+
+def _web_service_error_text(exc):
+    """Short, readable reason for a failed web service call."""
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "the USGS StreamStats service took too long to answer. Try again in a minute."
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "the USGS StreamStats service couldn't be reached. Check the internet connection."
+    if isinstance(exc, requests.exceptions.HTTPError) and exc.response is not None:
+        detail = ""
+        try:
+            detail = exc.response.json().get("detail") or ""
+        except ValueError:
+            detail = (exc.response.text or "")[:200]
+        return f"USGS StreamStats returned HTTP {exc.response.status_code}. {detail}".strip()
+    return str(exc)
 
 
 MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -548,6 +603,45 @@ def _sync_runoff_volumes_to_monthly_flow():
     monthly_flows = _monthly_runoff_volumes_to_flow_list(saved_data)
     dash_storage.set_data("monthly_flow", monthly_flows)
     return dict(zip(MONTHS_SHORT, monthly_flows, strict=True))
+
+
+def _monthly_runoff_from_rain(monthly_rain, runoff_table_data, rain_events_per_month):
+    """Add runoff depth and volume columns to a monthly rain table.
+
+    Uses the Composite Curve Number and Area (acres) from the Runoff Calculations
+    table. Each month's rain is split into equal storms (rain events per month) and
+    each storm's runoff is computed with the curve number method (lambda = 0.05).
+    Returns a new DataFrame; the input is not changed.
+    """
+    monthly_rain = monthly_rain.copy()
+    cn = _param_from_runoff_table(runoff_table_data, "Composite Curve Number", 50) or 50
+    area = _param_from_runoff_table(runoff_table_data, "Area (acres)", 0) or 0
+    try:
+        events = float(rain_events_per_month)
+    except (TypeError, ValueError):
+        events = 3.0
+    if not events > 0:
+        events = 3.0
+
+    runoff_volume = []
+    runoff_depth = []
+    for p_monthly in monthly_rain["Rain (inches)"]:
+        p = float(p_monthly or 0) / events
+        if p > 0 and cn > 0:
+            s = (1000.0 / cn) - 10
+            lambda005 = 0.05
+            term1 = (p - s) * np.exp(-1.0 * lambda005 * (s / p))
+            term2 = (s * s / p) * np.exp(((1 - lambda005) * s) / p) * exp1(s / p)
+            runoff_volume.append(round(area * (43560 / 12) * (term1 + term2) * events, 1))
+            runoff_depth.append(round((term1 + term2) * events, 3))
+        else:
+            runoff_volume.append(0)
+            runoff_depth.append(0)
+
+    monthly_rain["Rain (inches)"] = monthly_rain["Rain (inches)"].astype(float).round(3)
+    monthly_rain["Runoff depth (inches)"] = runoff_depth
+    monthly_rain["Runoff Volume (ft3/month)"] = runoff_volume
+    return monthly_rain
 
 
 def _param_from_runoff_table(table_data, parameter, default=None):
@@ -646,6 +740,20 @@ def setup_runoff_callbacks(app):
         if trigger == "curve-number-modal-done-btn":
             return False
         return bool(is_open)
+
+    def _register_help_modal(modal_id, open_id, close_id):
+        @app.callback(
+            Output(modal_id, "is_open"),
+            [Input(open_id, "n_clicks"), Input(close_id, "n_clicks")],
+            prevent_initial_call=True,
+        )
+        def _toggle_help_modal(open_clicks, close_clicks):
+            """Open the help popup from its ? button; close it from Close."""
+            return dash.callback_context.triggered_id == open_id
+
+    # Help popups for the Download Rain Statistics and Get Monthly Rainfall and Runoff buttons
+    _register_help_modal("rain-statistics-help-modal", "rain-statistics-help-btn", "rain-statistics-help-close-btn")
+    _register_help_modal("monthly-rain-help-modal", "monthly-rain-help-btn", "monthly-rain-help-close-btn")
 
     @app.callback(
         Output("runoff-calculations-help-modal", "is_open"),
@@ -866,7 +974,7 @@ def setup_runoff_callbacks(app):
         if trigger in ("optional-runoff-tabs", "top-tabs"):
             if top_tab != "water-source":
                 return dash.no_update, dash.no_update
-            if runoff_tab and runoff_tab != "rainfall-watershed-tab":
+            if runoff_tab and runoff_tab != "runoff-calculator":  # Watershed Information tab
                 return dash.no_update, dash.no_update
 
         lat, lon, _ = _project_location_map_center()
@@ -957,10 +1065,22 @@ def setup_runoff_callbacks(app):
                 region = _get_state_from_coords(lat, lon)
                 logger.debug(f"Detected region/state: {region}")
 
-                watershed_geojson = _delineate_watershed(region, lat, lon)
+                delineation = _delineate_watershed(region, lat, lon)
+                watershed_geojson = _watershed_geojson(delineation)
                 logger.debug(f"Watershed delineation returned {len(watershed_geojson.get('features', []))} features")
+                if not any(f["geometry"].get("type") in ("Polygon", "MultiPolygon") for f in watershed_geojson["features"]):
+                    raise ValueError(
+                        "USGS StreamStats couldn't delineate a watershed at this point. Click on or right next "
+                        "to a stream (use Find Streams) and try again."
+                    )
 
-                basin_chars = _get_basin_characteristics(region, lat, lon)
+                # Basin characteristics are a second call; if only that fails, still show the boundary.
+                basin_error = None
+                try:
+                    basin_chars = _get_basin_characteristics(delineation)
+                except Exception as bc_exc:
+                    logger.error(f"Error getting basin characteristics: {bc_exc}")
+                    basin_chars, basin_error = [], _web_service_error_text(bc_exc)
                 logger.debug(f"Basin characteristics count: {len(basin_chars)}")
 
                 df_data = []
@@ -987,7 +1107,13 @@ def setup_runoff_callbacks(app):
 
                 # Generate watershed table with error handling
                 try:
-                    if df.empty:
+                    if basin_error:
+                        watershed_table = html.P(
+                            "The watershed boundary is on the map, but its basin characteristics (including "
+                            f"drainage area) couldn't be calculated: {basin_error}",
+                            className="text-warning",
+                        )
+                    elif df.empty:
                         logger.warning("Watershed DataFrame is empty!")
                         watershed_table = html.P("No watershed parameters available", className="text-warning")
                     else:
@@ -1009,13 +1135,24 @@ def setup_runoff_callbacks(app):
                 logger.debug(f"Watershed table generated with {len(df)} rows")
 
                 # Show completion message
-                done_msg = html.Div("Done!", className="alert alert-success", role="alert")
+                if basin_error:
+                    done_msg = html.Div(
+                        "Watershed boundary loaded; basin characteristics unavailable.",
+                        className="alert alert-warning",
+                        role="alert",
+                    )
+                else:
+                    done_msg = html.Div("Done!", className="alert alert-success", role="alert")
                 return [watershed_layer], watershed_table, done_msg
 
             except Exception as e:
                 logger.error(f"Error getting watershed data: {e}")
                 error_msg = html.Div("Error getting watershed data", className="alert alert-danger", role="alert")
-                return [], html.P(f"Error getting watershed data: {str(e)}", className="text-danger"), error_msg
+                return (
+                    [],
+                    html.P(f"Error getting watershed data: {_web_service_error_text(e)}", className="text-danger"),
+                    error_msg,
+                )
 
         return [], html.Div("Click 'Get Watershed Info' to retrieve watershed data."), html.Div("")
 
@@ -1600,11 +1737,43 @@ def setup_runoff_callbacks(app):
         return float(slat), float(slon), True, True
 
     _RAIN_STATS_UNAVAILABLE_MSG = (
-        "No Rain Statistics is available. If the site is outside the USA, the rain statistics must be entered manually."
+        "No rain statistics are available, so enter the design storm depth in the Runoff Calculations "
+        "table manually."
     )
 
-    def _rain_stats_unavailable_alert():
-        return dbc.Alert(_RAIN_STATS_UNAVAILABLE_MSG, color="warning", className="mb-0")
+    def _rain_stats_unavailable_alert(reason=None):
+        """Warning shown when no rain statistics could be loaded; reason says why."""
+        children = [html.Div(reason, className="mb-1")] if reason else []
+        children.append(html.Div(_RAIN_STATS_UNAVAILABLE_MSG))
+        return dbc.Alert(children, color="warning", className="mb-0")
+
+    def _rain_stats_coordinate_problem(lat, lon):
+        """Return a message if the coordinates can't be a US location, else None."""
+        try:
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError):
+            return "Latitude and longitude must be numbers."
+        if not -90 <= lat <= 90:
+            return f"Latitude {lat:g} is out of range (-90 to 90). Check that latitude and longitude aren't swapped."
+        if not -180 <= lon <= 180:
+            return f"Longitude {lon:g} is out of range (-180 to 180)."
+        if lon > 0 and 15 <= lat <= 72:
+            return (
+                f"Longitude {lon:g} is east of Greenwich, which is outside the USA. Locations in the USA have a "
+                f"negative longitude (west), so try {-lon:g}."
+            )
+        return None
+
+    def _rain_stats_noaa_reason(message):
+        """Explain NOAA's 'no data' message in plain words."""
+        if "not within a project area" in (message or "").lower():
+            return (
+                "NOAA Atlas 14 has no data for this location (NOAA says: \u201c"
+                + message
+                + "\u201d). Atlas 14 covers most of the USA but not Oregon or Washington, and it does not "
+                "cover locations outside the USA. Check the latitude and longitude."
+            )
+        return f"NOAA returned no data for this location: {message}"
 
     # Load saved rain events per month on startup (does not commit while typing)
     @app.callback(
@@ -1698,7 +1867,7 @@ def setup_runoff_callbacks(app):
                     className="text-muted d-block mb-2",
                 ),
                 rain_statistics_table,
-                build_table_legend(),
+                build_table_legend(include_input=False),  # NOAA values are read-only
             ],
         )
 
@@ -1744,13 +1913,24 @@ def setup_runoff_callbacks(app):
     )
     def download_rain_statistics(n_clicks, lat, lon):
         """Download rain statistics and display as table side by side with runoff calculations table."""
+        if n_clicks and n_clicks > 0 and (lat is None or lon is None):
+            return html.Div(), dbc.Alert(
+                "Enter the latitude and longitude, then click Download Rain Statistics.",
+                color="warning",
+                className="mb-0",
+            )
         if n_clicks and n_clicks > 0 and lat is not None and lon is not None:
+            problem = _rain_stats_coordinate_problem(lat, lon)
+            if problem:
+                return html.Div(), _rain_stats_unavailable_alert(problem)
             try:
                 # Get rain data
                 df_rain = get_rain_data(lat, lon)
 
                 if df_rain is None or df_rain.empty:
-                    return html.Div(), _rain_stats_unavailable_alert()
+                    return html.Div(), _rain_stats_unavailable_alert(
+                        "NOAA's reply didn't contain a rain statistics table."
+                    )
 
                 # Save to data storage
                 rain_data_dict = df_rain.to_dict("records")
@@ -1759,9 +1939,18 @@ def setup_runoff_callbacks(app):
                 # Create and return display
                 return _create_rain_statistics_display(df_rain), html.Div()
 
+            except RainStatisticsError as e:
+                logger.info(f"No NOAA Atlas 14 data for {lat}, {lon}: {e}")
+                return html.Div(), _rain_stats_unavailable_alert(_rain_stats_noaa_reason(str(e)))
+            except requests.exceptions.RequestException as e:
+                logger.error(f"Could not reach NOAA for rain statistics: {e}")
+                return html.Div(), _rain_stats_unavailable_alert(
+                    "Couldn't reach the NOAA rain statistics service. Check the internet connection and try "
+                    "again; the NOAA site is sometimes busy or down."
+                )
             except Exception as e:
-                logger.error(f"Error downloading rain statistics: {e}")
-                return html.Div(), _rain_stats_unavailable_alert()
+                logger.exception(f"Error downloading rain statistics: {e}")
+                return html.Div(), _rain_stats_unavailable_alert(f"Error downloading rain statistics: {e}")
 
         return dash.no_update, dash.no_update
 
@@ -1824,10 +2013,22 @@ def setup_runoff_callbacks(app):
             yaxis_title="Depth (inches)",
             xaxis={"tickangle": -45},
             barmode="group",  # Group bars side by side
-            height=400,
-            margin={"l": 50, "r": 50, "t": 50, "b": 100},
-            legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
+            height=450,
+            # Bottom margin holds the month labels, the axis title and the legend.
+            margin={"l": 50, "r": 30, "t": 50, "b": 150},
+            # Legend centred along the bottom edge of the figure, below the axis title,
+            # so it doesn't overlap the chart title or the month labels.
+            legend={
+                "orientation": "h",
+                "yref": "container",
+                "yanchor": "bottom",
+                "y": 0.01,
+                "xanchor": "center",
+                "x": 0.5,
+            },
         )
+        # Keep the value labels above the tallest bars from being cut off at the top.
+        fig.update_traces(cliponaxis=False)
         monthly_rain_chart = dcc.Graph(figure=fig)
 
         # Return table and chart side by side
@@ -1839,7 +2040,7 @@ def setup_runoff_callbacks(app):
                         dbc.Col([monthly_rain_chart], width=6),
                     ],
                 ),
-                build_table_legend(),
+                build_table_legend(include_input=False),  # every value here is calculated
             ],
         )
 
@@ -1882,116 +2083,86 @@ def setup_runoff_callbacks(app):
             Output("flow-data-store", "data", allow_duplicate=True),
         ],
         Input("get-monthly-rain-btn", "n_clicks"),
+        # Checking Use Runoff For Recharge runs the same calculation, so the monthly
+        # volumes are filled in even if Get Monthly Rainfall and Runoff wasn't clicked.
+        Input("use-runoff-for-recharge-check", "value"),
+        # Changing the curve number, area or rain events recalculates the monthly runoff
+        # from the rainfall already downloaded (no new download).
+        Input("runoff-calculations-table", "data"),
+        Input("rain-events-per-month", "value"),
         [
             State("runoff-single-storm-latitude", "value"),
             State("runoff-single-storm-longitude", "value"),
-            State("runoff-calculations-table", "data"),
-            State("rain-events-per-month", "value"),
-            State("use-runoff-for-recharge-check", "value"),
         ],
         prevent_initial_call=True,
     )
     def get_monthly_rain_for_runoff(
         n_clicks,
-        lat,
-        lon,
+        use_runoff_for_recharge,
         runoff_table_data,
         rain_events_per_month,
-        use_runoff_for_recharge,
+        lat,
+        lon,
     ):
         """Get monthly rain data and display as table and chart side by side."""
-        if n_clicks and n_clicks > 0 and lat is not None and lon is not None:
+        trigger = dash.callback_context.triggered_id
+        if trigger in ("runoff-calculations-table", "rain-events-per-month"):
+            saved = dash_storage.get_data("monthly_runoff_table")
+            if not saved:
+                return dash.no_update, dash.no_update  # nothing downloaded yet
             try:
-                # Get monthly rain data
-                monthly_rain = get_monthly_rain(lat, lon)
-                # rain_stat = get_rain_data(lat, lon)
-                ###
-                # Get Composite Curve Number and Area from the runoff calculations table
-                cn = 50  # default value
-                area = 0  # default value
-                if runoff_table_data:
-                    for row in runoff_table_data:
-                        if row.get("Parameter") == "Composite Curve Number":
-                            try:
-                                cn = float(row.get("Value", 50))
-                            except (ValueError, TypeError):
-                                cn = 50
-                        elif row.get("Parameter") == "Area (acres)":
-                            try:
-                                area = float(row.get("Value", 0))
-                            except (ValueError, TypeError):
-                                area = 0
-
-                runoff_volume = []
-                runoff_depth = []
-                # Get rain events per month from input, default to 3.0 if not provided
-                if rain_events_per_month is None:
-                    rain_events_per_month = 3.0
-                else:
-                    try:
-                        rain_events_per_month = float(rain_events_per_month)
-                        if rain_events_per_month <= 0:
-                            rain_events_per_month = 3.0  # Ensure positive value
-                    except (ValueError, TypeError):
-                        rain_events_per_month = 3.0
-
-                for p_monthly in monthly_rain["Rain (inches)"]:
-                    p = p_monthly / rain_events_per_month
-                    if p > 0:
-                        s = (1000.0 / cn) - 10
-                        alpha_s = p - s
-                        lambda005 = 0.05
-                        exp_lambda005 = np.exp(-1.0 * lambda005 * (s / p))
-                        term1 = alpha_s * exp_lambda005
-
-                        tm1 = s * s / p
-                        tm2 = np.exp(((1 - lambda005) * s) / p)
-                        tm3 = exp1(s / p)
-                        term2 = tm1 * tm2 * tm3
-                        vol = area * (43560 / 12) * (term1 + term2) * rain_events_per_month
-                        vol = round(vol, 1)
-                        depth = round((term1 + term2) * rain_events_per_month, 3)
-                        runoff_depth.append(depth)
-                        runoff_volume.append(vol)
-
-                    else:
-                        runoff_volume.append(0)
-                        runoff_depth.append(0)
-
-                ###
-                monthly_rain["Rain (inches)"] = monthly_rain["Rain (inches)"].round(3)
-                if monthly_rain is None or monthly_rain.empty:
-                    return html.P("No monthly rain data available", className="text-warning"), dash.no_update
-                if len(runoff_volume) > 0:
-                    monthly_rain["Runoff depth (inches)"] = runoff_depth
-                    monthly_rain["Runoff Volume (ft3/month)"] = runoff_volume
-
-                # Save to data storage
-                monthly_rain_dict = monthly_rain.to_dict("records")
-                dash_storage.set_data("monthly_runoff_table", monthly_rain_dict)
-
-                flow_store_update = dash.no_update
-                if use_runoff_for_recharge:
-                    flow_data = _sync_runoff_volumes_to_monthly_flow()
-                    if flow_data:
-                        flow_store_update = flow_data
-
-                return _create_monthly_runoff_display(monthly_rain), flow_store_update
-
+                saved_df = pd.DataFrame(saved)
+                if "Rain (inches)" not in saved_df.columns:
+                    return dash.no_update, dash.no_update
+                monthly_rain = _monthly_runoff_from_rain(
+                    saved_df.drop(
+                        columns=["Runoff depth (inches)", "Runoff Volume (ft3/month)", "Runoff Volume (ft3)"],
+                        errors="ignore",
+                    ),
+                    runoff_table_data,
+                    rain_events_per_month,
+                )
             except Exception as e:
-                logger.error(f"Error getting monthly rain data: {e}")
-                return html.P(f"Error getting monthly rain data: {str(e)}", className="text-danger"), dash.no_update
+                logger.error(f"Error recalculating monthly runoff: {e}")
+                return dash.no_update, dash.no_update
+            dash_storage.set_data("monthly_runoff_table", monthly_rain.to_dict("records"))
+            flow_store_update = dash.no_update
+            if use_runoff_for_recharge:
+                flow_store_update = _sync_runoff_volumes_to_monthly_flow() or dash.no_update
+            return _create_monthly_runoff_display(monthly_rain), flow_store_update
+        if trigger == "use-runoff-for-recharge-check":
+            if not use_runoff_for_recharge:
+                return dash.no_update, dash.no_update  # unchecking leaves the values as they are
+        elif not (n_clicks and n_clicks > 0):
+            return dash.no_update, dash.no_update
+        if lat is None or lon is None:
+            return (
+                html.P(
+                    "Enter the latitude and longitude above to get monthly rainfall and runoff.",
+                    className="text-warning",
+                ),
+                dash.no_update,
+            )
+        try:
+            # Get monthly rain data
+            monthly_rain = get_monthly_rain(lat, lon)
+            if monthly_rain is None or monthly_rain.empty:
+                return html.P("No monthly rain data available", className="text-warning"), dash.no_update
+            monthly_rain = _monthly_runoff_from_rain(monthly_rain, runoff_table_data, rain_events_per_month)
 
-        return dash.no_update, dash.no_update
+            # Save to data storage
+            monthly_rain_dict = monthly_rain.to_dict("records")
+            dash_storage.set_data("monthly_runoff_table", monthly_rain_dict)
 
-    @app.callback(
-        Output("flow-data-store", "data", allow_duplicate=True),
-        Input("use-runoff-for-recharge-check", "value"),
-        prevent_initial_call=True,
-    )
-    def apply_runoff_volumes_when_checked(use_runoff_for_recharge):
-        """Copy monthly Runoff Volume (ft3/month) into Flow Estimates when checkbox is checked."""
-        if not use_runoff_for_recharge:
-            return dash.no_update
-        flow_data = _sync_runoff_volumes_to_monthly_flow()
-        return flow_data if flow_data else dash.no_update
+            flow_store_update = dash.no_update
+            if use_runoff_for_recharge:
+                flow_data = _sync_runoff_volumes_to_monthly_flow()
+                if flow_data:
+                    flow_store_update = flow_data
+
+            return _create_monthly_runoff_display(monthly_rain), flow_store_update
+
+        except Exception as e:
+            logger.error(f"Error getting monthly rain data: {e}")
+            return html.P(f"Error getting monthly rain data: {str(e)}", className="text-danger"), dash.no_update
+

@@ -174,6 +174,22 @@ function marInstallMapboxClickRelay(graphElementId, storeId, handlerKey) {
   } catch (eOuter) {}
 }
 
+// Leaflet listens for window resize events and re-measures its map. Fire one right
+// away and again after tab / collapse animations finish (Bootstrap's take ~350 ms).
+function marResizeWatershedMap() {
+  [0, 400, 1000].forEach(function (delay) {
+    setTimeout(function () {
+      try {
+        window.dispatchEvent(new Event("resize"));
+      } catch (e) {
+        var evt = document.createEvent("UIEvents");
+        evt.initUIEvent("resize", true, false, window, 0);
+        window.dispatchEvent(evt);
+      }
+    }, delay);
+  });
+}
+
 window.dash_clientside = Object.assign({}, window.dash_clientside, {
   clientside: {
     /** Bind Mapbox GL `click` on Plotly Scattermapbox so Dash sees map-background picks. */
@@ -218,17 +234,18 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
         }, 250);
       }
       if (topTab === "water-source" && optionalRunoffActiveTab === "runoff-calculator") {
-        // Defer to next tick so the tab is fully visible before resizing
-        setTimeout(function() {
-          try {
-            window.dispatchEvent(new Event("resize"));
-          } catch (e) {
-            // Fallback for older browsers
-            var evt = document.createEvent("UIEvents");
-            evt.initUIEvent("resize", true, false, window, 0);
-            window.dispatchEvent(evt);
-          }
-        }, 0);
+        marResizeWatershedMap();
+      }
+      return window.dash_clientside.no_update;
+    },
+
+    // The Watershed Information map sits in the Optional Runoff Calculations card,
+    // which starts collapsed. A Leaflet map created while hidden measures itself as
+    // 0 x 0 (grey areas, missing tiles) until it is told to re-measure, so resize it
+    // when the card opens.
+    resizeMapOnRunoffCardOpen: function(isOpen) {
+      if (isOpen) {
+        marResizeWatershedMap();
       }
       return window.dash_clientside.no_update;
     },

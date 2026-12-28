@@ -25,16 +25,22 @@ def label_cell_style(row_index: int = 0) -> dict[str, str]:
     return {"backgroundColor": "#f8f9fa" if row_index % 2 else "white"}
 
 
-def build_table_legend(*, compact: bool = False, include_calculated: bool = True) -> html.Div:
-    """Legend for amber = enter value, and optionally blue = calculated."""
+def build_table_legend(
+    *, compact: bool = False, include_calculated: bool = True, include_input: bool = True
+) -> html.Div:
+    """Legend for amber = enter value (optional) and blue = calculated (optional)."""
     gap = "gap-1" if compact else "gap-1"
-    items: list = [
-        html.Span(className="excel-legend-swatch excel-legend-input me-1"),
-        html.Span(
-            "Enter value",
-            className="small me-3" if include_calculated else "small",
-        ),
-    ]
+    items: list = []
+    if include_input:
+        items.extend(
+            [
+                html.Span(className="excel-legend-swatch excel-legend-input me-1"),
+                html.Span(
+                    "Enter value",
+                    className="small me-3" if include_calculated else "small",
+                ),
+            ],
+        )
     if include_calculated:
         items.extend(
             [

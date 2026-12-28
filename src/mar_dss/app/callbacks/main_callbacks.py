@@ -1153,6 +1153,14 @@ def setup_main_callbacks(app, dashboard_instance):
         ],
         prevent_initial_call=True,
     )
+    # Re-measure the Watershed Information map when the Optional Runoff Calculations
+    # card opens (the map is drawn while the card is still collapsed).
+    app.clientside_callback(
+        ClientsideFunction(namespace="clientside", function_name="resizeMapOnRunoffCardOpen"),
+        Output("runoff-map", "id", allow_duplicate=True),  # dummy output; always no_update
+        Input("optional-runoff-calculations-collapse", "is_open"),
+        prevent_initial_call=True,
+    )
 
     @app.callback(
         Output("water-source-config-help-modal", "is_open"),
