@@ -2459,10 +2459,13 @@ def _build_geometry_tabs():
             dbc.Tabs(
                 id="geometry-tabs",
                 children=[
-                    _build_stratigraphy_tab(),
+                    # Groundwater Level comes first: it holds the ground surface
+                    # elevation and water levels that the stratigraphy cross
+                    # section and aquifer-type checks are drawn against.
                     _build_groundwater_level_tab(),
+                    _build_stratigraphy_tab(),
                 ],
-                active_tab="stratigraphy-tab",
+                active_tab="groundwater-level-tab",
             ),
             tab_tooltip(
                 "stratigraphy-tab",
@@ -2512,35 +2515,6 @@ def _build_view_card():
                     dbc.Tabs(
                         [
                             dbc.Tab(
-                                label="Stratigraphy Cross Section",
-                                id=tab_nav_id("stratigraphy-cross-section"),
-                                tab_id="stratigraphy-cross-section",
-                                children=[
-                                    html.Div(
-                                        [
-                                            html.P(
-                                                "Visual representation of subsurface stratigraphy layers",
-                                                className="mb-3",
-                                            ),
-                                            # Cross-section plot
-                                            dcc.Graph(id="stratigraphy-cross-section-plot", style={"height": "500px"}),
-                                        ],
-                                        id="stratigraphy-cross-section-content",
-                                    ),
-                                ],
-                                label_style={
-                                    "color": "#ffffff",
-                                    "fontWeight": "bold",
-                                    "backgroundColor": "#0d6efd",
-                                    "border": "1px solid #0d6efd",
-                                },
-                                active_label_style={
-                                    "color": "#ffffff",
-                                    "backgroundColor": "#0b5ed7",
-                                    "border": "1px solid #0b5ed7",
-                                },
-                            ),
-                            dbc.Tab(
                                 label="Available MAR Storage",
                                 id=tab_nav_id("available-mar-storage"),
                                 tab_id="available-mar-storage",
@@ -2570,9 +2544,38 @@ def _build_view_card():
                                     "border": "1px solid #4a9fd1",
                                 },
                             ),
+                            dbc.Tab(
+                                label="Stratigraphy Cross Section",
+                                id=tab_nav_id("stratigraphy-cross-section"),
+                                tab_id="stratigraphy-cross-section",
+                                children=[
+                                    html.Div(
+                                        [
+                                            html.P(
+                                                "Visual representation of subsurface stratigraphy layers",
+                                                className="mb-3",
+                                            ),
+                                            # Cross-section plot
+                                            dcc.Graph(id="stratigraphy-cross-section-plot", style={"height": "500px"}),
+                                        ],
+                                        id="stratigraphy-cross-section-content",
+                                    ),
+                                ],
+                                label_style={
+                                    "color": "#ffffff",
+                                    "fontWeight": "bold",
+                                    "backgroundColor": "#0d6efd",
+                                    "border": "1px solid #0d6efd",
+                                },
+                                active_label_style={
+                                    "color": "#ffffff",
+                                    "backgroundColor": "#0b5ed7",
+                                    "border": "1px solid #0b5ed7",
+                                },
+                            ),
                         ],
                         id="view-tabs",
-                        active_tab="stratigraphy-cross-section",
+                        active_tab="available-mar-storage",
                     ),
                     tab_tooltip(
                         "stratigraphy-cross-section",

@@ -8,6 +8,7 @@ import math
 
 import dash
 import dash_bootstrap_components as dbc
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from dash import Input, Output, State, callback_context, html
@@ -148,6 +149,73 @@ def _join_names(names) -> str:
     if len(names) <= 2:
         return " and ".join(names)
     return ", ".join(names[:-1]) + ", and " + names[-1]
+
+
+_STRAT_VISIBLE_FIELDS = ("thickness", "conductivity", "storage", "yield")
+
+
+def stratigraphy_rows_as_shown(store_rows, visible_layers, visible_numbers, visible_targets):
+    """Return the stratigraphy rows exactly as the table shows them right now.
+
+    Each table edit reaches ``stratigraphy-data-store`` through a server callback, so
+    a Check click straight after typing a value (or changing a soil type) would
+    otherwise read the old values. *visible_numbers* maps field name to the list of
+    values currently in the table inputs. Visible blanks stay blank so the input check
+    reports them; valid numbers become floats.
+    """
+    rows = copy.deepcopy(normalize_stratigraphy_list_from_raw(store_rows) or [])
+    n = len(rows)
+
+    def _aligned(values):
+        values = list(values or [])
+        return values if len(values) == n else None
+
+    layers = _aligned(visible_layers)
+    targets = _aligned(visible_targets)
+    numbers = {field: _aligned(values) for field, values in (visible_numbers or {}).items()}
+    for i, row in enumerate(rows):
+        if layers is not None and layers[i] is not None:
+            row["layer"] = layers[i]
+        for field in _STRAT_VISIBLE_FIELDS:
+            values = numbers.get(field)
+            if values is None:
+                continue
+            raw = values[i]
+            value = _finite_float(raw)
+            row[field] = value if value is not None else ("" if _is_blank(raw) else raw)
+    if targets is not None and sum(bool(t) for t in targets) == 1:
+        for i, row in enumerate(rows):
+            row["recharge_target"] = bool(targets[i])
+    normalize_stratigraphy_recharge_target(rows)
+    return rows
+
+
+def groundwater_rows_as_shown(store_rows, visible_values, use_constant):
+    """Return the 12 monthly groundwater rows as the table shows them right now."""
+    rows = normalize_groundwater_data(store_rows or [])
+    visible = list(visible_values or [])
+    if len(visible) == len(rows):
+        for i, row in enumerate(rows):
+            raw = visible[0] if use_constant else visible[i]
+            value = _finite_float(raw)
+            row["elevation"] = value if value is not None else ("" if _is_blank(raw) else raw)
+    return rows
+
+
+def _stratigraphy_signature(rows):
+    """Comparable summary of the values that affect the feasibility check."""
+    out = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        out.append(
+            (
+                str(row.get("layer") or ""),
+                bool(row.get("recharge_target")),
+                *(_finite_float(row.get(field)) for field in _STRAT_VISIBLE_FIELDS),
+            )
+        )
+    return tuple(out)
 
 
 def initial_feasibility_input_problems(
@@ -2263,6 +2331,13 @@ def setup_hydro_callbacks(app):
             State("aquitard-conductivity-input", "value"),
             State({"type": "elevation-input", "index": dash.dependencies.ALL}, "value"),
             State("constant-groundwater-level-check", "value"),
+            # The values currently shown in the stratigraphy table (see stratigraphy_rows_as_shown).
+            State({"type": "layer-select", "index": dash.dependencies.ALL}, "value"),
+            State({"type": "thickness-input", "index": dash.dependencies.ALL}, "value"),
+            State({"type": "conductivity-input", "index": dash.dependencies.ALL}, "value"),
+            State({"type": "storage-input", "index": dash.dependencies.ALL}, "value"),
+            State({"type": "yield-input", "index": dash.dependencies.ALL}, "value"),
+            State({"type": "recharge-target-checkbox", "index": dash.dependencies.ALL}, "value"),
         ],
         prevent_initial_call=True,
         running=[
@@ -2285,6 +2360,12 @@ def setup_hydro_callbacks(app):
         aq_k_input,
         visible_gw_values,
         use_constant_gw,
+        visible_layers,
+        visible_thickness,
+        visible_conductivity,
+        visible_storage,
+        visible_yield,
+        visible_targets,
     ):
         """Evaluate feasibility on button click; reset to pending when stratigraphy changes (e.g. new CSV)."""
         ctx = callback_context
@@ -2292,25 +2373,40 @@ def setup_hydro_callbacks(app):
         if tid is None and ctx.triggered:
             tid = ctx.triggered[0]["prop_id"].split(".")[0]
         if isinstance(tid, str) and tid == "stratigraphy-data-store":
+            # A table edit made just before clicking Check arrives here after the result;
+            # keep the result when the data is what was just checked.
+            checked = dash_storage.get_data("initial_feasibility_checked_stratigraphy")
+            if checked is not None and _stratigraphy_signature(
+                normalize_stratigraphy_list_from_raw(strat_store)
+            ) == _stratigraphy_signature(checked):
+                return dash.no_update
             return _build_initial_feasibility_traffic_placeholder()
 
         try:
-            if strat_store is not None:
-                rows = normalize_stratigraphy_list_from_raw(strat_store)
-                if rows is not None:
-                    normalize_stratigraphy_recharge_target(rows)
-                    dash_storage.set_data("stratigraphy_data", rows)
-            if gw_store is not None:
-                dash_storage.set_data("groundwater_data", gw_store)
-            if gs_elev is not None and str(gs_elev).strip() != "":
-                with contextlib.suppress(TypeError, ValueError):
-                    dash_storage.set_data("ground_surface_elevation", float(gs_elev))
+            # One snapshot of what the table shows; validated and evaluated as-is, so the
+            # check never reads storage that another callback is still updating.
+            strat_rows = stratigraphy_rows_as_shown(
+                strat_store if strat_store is not None else dash_storage.get_data("stratigraphy_data"),
+                visible_layers,
+                {
+                    "thickness": visible_thickness,
+                    "conductivity": visible_conductivity,
+                    "storage": visible_storage,
+                    "yield": visible_yield,
+                },
+                visible_targets,
+            )
+            gw_rows = groundwater_rows_as_shown(
+                gw_store if gw_store is not None else dash_storage.get_data("groundwater_data"),
+                visible_gw_values,
+                bool(use_constant_gw),
+            )
             aq_k = _coerce_aquitard_k_ft_day(aq_k_input)
             dash_storage.set_data("aquitard_conductivity_ft_day", aq_k)
 
             problems, input_warnings = initial_feasibility_input_problems(
-                dash_storage.get_data("stratigraphy_data"),
-                gw_store if gw_store is not None else dash_storage.get_data("groundwater_data"),
+                strat_rows,
+                gw_rows,
                 gs_elev,
                 visible_gw_values=visible_gw_values,
                 use_constant_gw=bool(use_constant_gw),
@@ -2318,7 +2414,26 @@ def setup_hydro_callbacks(app):
             if problems:
                 return _initial_feasibility_input_alert(problems, blocking=True)
 
+            gs = float(gs_elev)
+            dash_storage.set_data("stratigraphy_data", copy.deepcopy(strat_rows))
+            dash_storage.set_data("groundwater_data", copy.deepcopy(gw_rows))
+            dash_storage.set_data("ground_surface_elevation", gs)
+            dash_storage.set_data("initial_feasibility_checked_stratigraphy", copy.deepcopy(strat_rows))
+
             inputs = get_graph_inputs()
+            # Use the snapshot, not storage re-read inside get_graph_inputs (another
+            # callback may have rewritten it in the meantime).
+            inputs["stratigraphy_table"] = [
+                [
+                    float(row["thickness"]),
+                    float(row["conductivity"]),
+                    float(row["yield"]),
+                    bool(row.get("recharge_target", False)),
+                ]
+                for row in strat_rows
+            ]
+            inputs["monthly_gw_depth"] = np.array([gs - float(row["elevation"]) for row in gw_rows])
+            inputs["aq_type"] = infer_dashboard_aquifer_type(strat_rows, gw_rows, gs, aquitard_k_max_ft_day=aq_k)
             graph = get_session_graph()
             if graph is None:
                 return _initial_feasibility_error_alert(ValueError("Decision graph is not available."))
