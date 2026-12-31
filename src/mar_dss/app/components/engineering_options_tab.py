@@ -31,6 +31,15 @@ def _eng_card_title(text, section, help_title=None):
     )
 
 
+# Conveyance method choices (also used by the 7.5 report to show labels).
+CONVEYANCE_METHOD_OPTIONS = [
+    {"label": "Pumped into Ditch/Channel", "value": "pumped_ditch"},
+    {"label": "Gravity Flow in Ditch/Channel", "value": "gravity_ditch"},
+    {"label": "Pipeline", "value": "pumped_pipeline"},
+    {"label": "Gravity Flow in Pipeline", "value": "gravity_pipeline"},
+]
+
+
 def _eng_question(text, className="eng-question"):
     """Bold question / field label."""
     return html.Label(text, className=className)
@@ -617,24 +626,7 @@ def create_engineering_elements_content():
                                         ),
                                         _eng_question("How will source water be conveyed to the recharge site?"),
                                         dbc.RadioItems(
-                                            options=[
-                                                {
-                                                    "label": "Pumped into Ditch/Channel",
-                                                    "value": "pumped_ditch",
-                                                },
-                                                {
-                                                    "label": "Gravity Flow in Ditch/Channel",
-                                                    "value": "gravity_ditch",
-                                                },
-                                                {
-                                                    "label": "Pipeline",
-                                                    "value": "pumped_pipeline",
-                                                },
-                                                {
-                                                    "label": "Gravity Flow in Pipeline",
-                                                    "value": "gravity_pipeline",
-                                                },
-                                            ],
+                                            options=CONVEYANCE_METHOD_OPTIONS,
                                             value="gravity_ditch",
                                             id="conveyance-method-radio",
                                             className="eng-radio-stack",

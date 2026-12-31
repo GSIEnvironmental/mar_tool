@@ -63,6 +63,18 @@ _LEGACY_LAND_USE_ALIASES = {
 ALLOWED_LAND_USE = frozenset(o["value"] for o in LAND_USE_OPTIONS)
 
 
+# MAR purpose choices (also used by the 7.5 report to show labels).
+MAR_PURPOSE_OPTIONS = [
+    {"label": "Augment Water Supply", "value": "secure_water_supply"},
+    {"label": "Restore Depleted Aquifer Storage", "value": "restore_aquifer_storage"},
+    {"label": "Reduce Flood Impact", "value": "reduce_flood_impact"},
+    {"label": "Mitigate Seawater Intrusion", "value": "mitigate_seawater_intrusion"},
+    {"label": "Improve Water Quality", "value": "improve_water_quality"},
+    {"label": "Reduce Subsidence", "value": "reduce_subsidence"},
+    {"label": "Protect Groundwater Dependent Ecosystems", "value": "protect_riparian_ecosystems"},
+]
+
+
 def normalize_land_use(value):
     """Map stored land use to current dropdown values (supports legacy saves)."""
     if not value:
@@ -340,36 +352,7 @@ def create_mar_purpose_section():
                     ),
                     dbc.Checklist(
                         id="mar-purpose-checklist",
-                        options=[
-                            {
-                                "label": "Augment Water Supply",
-                                "value": "secure_water_supply",
-                            },
-                            {
-                                "label": "Restore Depleted Aquifer Storage",
-                                "value": "restore_aquifer_storage",
-                            },
-                            {
-                                "label": "Reduce Flood Impact",
-                                "value": "reduce_flood_impact",
-                            },
-                            {
-                                "label": "Mitigate Seawater Intrusion",
-                                "value": "mitigate_seawater_intrusion",
-                            },
-                            {
-                                "label": "Improve Water Quality",
-                                "value": "improve_water_quality",
-                            },
-                            {
-                                "label": "Reduce Subsidence",
-                                "value": "reduce_subsidence",
-                            },
-                            {
-                                "label": "Protect Groundwater Dependent Ecosystems",
-                                "value": "protect_riparian_ecosystems",
-                            },
-                        ],
+                        options=MAR_PURPOSE_OPTIONS,
                         value=mar_purpose,
                         inline=False,
                         style={"margin-top": "4px"},

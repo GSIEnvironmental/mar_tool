@@ -58,10 +58,6 @@ _INPUT_SUMMARY_FIELDS = (
     ("distance_to_sediment", "Conveyance Distance (miles, Source → Recharge Site)"),
     ("distance_to_storage_pond_ft", "Distance to Storage Pond (ft)"),
     ("max_infiltration_area", "Max Infiltration Area"),
-    ("wq_source_contaminants", "Source Water Contaminants"),
-    ("wq_source_turbidity", "Source Water Turbidity"),
-    ("wq_vadose_impacted", "Vadose / Unsaturated Zone Impacted"),
-    ("wq_aquifer_anthropogenic", "Target Aquifer Anthropogenic Contaminants"),
 )
 
 _MONTH_LABELS = (
@@ -117,8 +113,10 @@ def _format_input_value(value: Any) -> str:
         if math.isnan(value) or math.isinf(value):
             return "—"
         if abs(value - round(value)) < 1e-9:
-            return str(int(round(value)))
-        return f"{value:,.4g}"
+            return f"{int(round(value)):,}"
+        if abs(value) >= 1000:
+            return f"{value:,.0f}"
+        return f"{value:.4g}"
     if isinstance(value, (list, tuple)):
         parts = [_format_input_value(v) for v in value if v is not None]
         return ", ".join(p for p in parts if p and p != "—") or "—"
@@ -260,11 +258,34 @@ def _collect_input_summary_rows() -> list[tuple[str, str]]:
         value = dash_storage.get_data(key)
         if value is None:
             continue
-        formatted = _format_input_value(value)
+        formatted = _input_summary_value(key, value)
         if formatted == "—":
             continue
         rows.append((label, formatted))
     return rows
+
+
+_LEGACY_CONVEYANCE_METHODS = {
+    "trapezoidal": "gravity_ditch",
+    "pipeline": "gravity_pipeline",
+    "pumped": "pumped_pipeline",
+}
+
+
+def _input_summary_value(key: str, value: Any) -> str:
+    """Show the on-screen label for coded answers (e.g. MAR purpose, conveyance)."""
+    if key == "mar_purpose":
+        from mar_dss.app.components.overview_tab import MAR_PURPOSE_OPTIONS
+
+        values = value if isinstance(value, (list, tuple)) else [value]
+        labels = [_option_label(MAR_PURPOSE_OPTIONS, v) for v in values if v]
+        return ", ".join(labels) if labels else "—"
+    if key == "conveyance_method":
+        from mar_dss.app.components.engineering_options_tab import CONVEYANCE_METHOD_OPTIONS
+
+        code = _LEGACY_CONVEYANCE_METHODS.get(value, value)
+        return _option_label(CONVEYANCE_METHOD_OPTIONS, code)
+    return _format_input_value(value)
 
 
 def _water_source_label(raw: Any) -> str:
@@ -533,6 +554,393 @@ def _pdf_executive_summary_section(
     story.append(Spacer(1, 0.2 * inch))
 
 
+# ---------------------------------------------------------------------------
+# Additional input sections (runoff calculator, 3.2 defaults, water quality,
+# engineering answers, 7.2 cost settings). Each section is a dict:
+#   {"title", "intro", "blocks": [block, ...]}
+# where a block is one of
+#   {"kind": "kv", "heading": str | None, "rows": [(label, value), ...]}
+#   {"kind": "table", "heading": str | None, "headers": [...], "rows": [[...], ...]}
+#   {"kind": "note", "text": str}
+# ---------------------------------------------------------------------------
+
+
+def _kv(heading: str | None, rows: list[tuple[str, str]]) -> dict:
+    return {"kind": "kv", "heading": heading, "rows": rows}
+
+
+def _tbl(heading: str | None, headers: list[str], rows: list[list[str]]) -> dict:
+    return {"kind": "table", "heading": heading, "headers": headers, "rows": rows}
+
+
+def _note(text: str) -> dict:
+    return {"kind": "note", "text": text}
+
+
+def _usd(value: Any) -> str:
+    """Exact dollar amount, e.g. $72,000 (no rounding to K/M)."""
+    number = _maybe_float(value)
+    if not isinstance(number, float) or not math.isfinite(number):
+        return "—"
+    if abs(number) >= 100 or abs(number - round(number)) < 1e-9:
+        return f"${number:,.0f}"
+    return f"${number:,.2f}"
+
+
+def _option_label(options: list[dict], value: Any) -> str:
+    for opt in options:
+        if opt.get("value") == value:
+            return str(opt.get("label"))
+    return _format_input_value(value)
+
+
+def _yes_no(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    if text in ("yes", "true", "1"):
+        return "Yes"
+    if text in ("no", "false", "0"):
+        return "No"
+    return _format_input_value(value)
+
+
+def _parameter_value_rows(raw: Any) -> list[tuple[str, str]]:
+    """Rows of a stored Parameter/Value table (list of dicts)."""
+    rows: list[tuple[str, str]] = []
+    if not isinstance(raw, list):
+        return rows
+    for row in raw:
+        if not isinstance(row, dict):
+            continue
+        label = row.get("Parameter")
+        if label is None or str(label).strip() == "":
+            continue
+        rows.append((str(label), _format_input_value(_maybe_float(row.get("Value")))))
+    return rows
+
+
+def _maybe_float(value: Any) -> Any:
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return value
+
+
+def _records_table(raw: Any) -> tuple[list[str], list[list[str]]]:
+    """Headers and rows for a stored list-of-dicts table (column order kept)."""
+    if not isinstance(raw, list) or not raw or not isinstance(raw[0], dict):
+        return [], []
+    headers: list[str] = []
+    for record in raw:
+        if isinstance(record, dict):
+            for key in record:
+                if key not in headers:
+                    headers.append(key)
+    rows = [
+        [_format_input_value(_maybe_float(record.get(h))) for h in headers] for record in raw if isinstance(record, dict)
+    ]
+    return [str(h) for h in headers], rows
+
+
+def _runoff_calculator_section() -> dict:
+    from mar_dss.app.components.runoff_calculator_tab import (
+        HYDROLOGIC_SOIL_TYPE_OPTIONS,
+        IMPERVIOUS_OUTLET_OPTION_LABELS,
+        IMPERVIOUS_SURFACE_OPTIONS,
+        PERVIOUS_COVER_OPTIONS,
+    )
+
+    section = {
+        "title": "Water Source — Optional Runoff Calculations",
+        "intro": "Inputs and results of the optional runoff calculator on the Water Source tab.",
+        "blocks": [],
+    }
+    blocks = section["blocks"]
+
+    used = bool(dash_storage.get_data("view_runoff_calculator"))
+    has_results = any(
+        dash_storage.get_data(key)
+        for key in ("monthly_runoff_table", "rain_statistics_table", "composite_cn_datatable")
+    )
+    if not used and not has_results:
+        blocks.append(_note("The optional runoff calculator was not used for this project."))
+        return section
+
+    selections: list[tuple[str, str]] = []
+    outlet = dash_storage.get_data("impervious_outlet_option")
+    if outlet:
+        selections.append(("Impervious Area Outlet Option", IMPERVIOUS_OUTLET_OPTION_LABELS.get(outlet, str(outlet))))
+    for label, key, options in (
+        ("Impervious Surface Condition", "impervious_curve_number_select", IMPERVIOUS_SURFACE_OPTIONS),
+        ("Pervious Cover Description", "cover_description_select", PERVIOUS_COVER_OPTIONS),
+        ("Hydrologic Soil Type", "soil_type_select", HYDROLOGIC_SOIL_TYPE_OPTIONS),
+    ):
+        value = dash_storage.get_data(key)
+        if value:
+            selections.append((label, _option_label(options, value)))
+    if selections:
+        blocks.append(_kv("Curve Number Selections", selections))
+
+    composite = _parameter_value_rows(dash_storage.get_data("composite_cn_datatable"))
+    if composite:
+        blocks.append(_kv("Composite Curve Number", composite))
+
+    calc = _parameter_value_rows(dash_storage.get_data("runoff_calculations_table"))
+    if calc:
+        blocks.append(_kv("Runoff Calculations (Single Storm)", calc))
+
+    storm: list[tuple[str, str]] = []
+    use_site = dash_storage.get_data("use_site_coords_for_runoff")
+    if use_site is not None:
+        storm.append(("Use Source Site Coordinates", "Yes" if use_site else "No"))
+    for label, key, is_coord in (
+        ("Rain Statistics Latitude", "runoff_single_storm_latitude", True),
+        ("Rain Statistics Longitude", "runoff_single_storm_longitude", True),
+        ("Average Number of Rain Events per Month", "rain_events_per_month", False),
+    ):
+        value = _maybe_float(dash_storage.get_data(key))
+        if value is None or str(value).strip() == "":
+            continue
+        if is_coord and isinstance(value, float):
+            storm.append((label, f"{value:.6f}"))
+        else:
+            storm.append((label, _format_input_value(value)))
+    if storm:
+        blocks.append(_kv("Rainfall Inputs", storm))
+
+    headers, rows = _records_table(dash_storage.get_data("rain_statistics_table"))
+    if rows:
+        blocks.append(
+            _tbl("Precipitation Frequency Estimates (NOAA Atlas 14, inches)", headers, rows),
+        )
+
+    headers, rows = _records_table(dash_storage.get_data("monthly_runoff_table"))
+    if rows:
+        blocks.append(_tbl("Monthly Average Rainfall and Runoff", headers, rows))
+
+    if not blocks:
+        blocks.append(_note("No runoff calculator inputs were stored."))
+    return section
+
+
+def _default_parameters_section() -> dict:
+    from mar_dss.app.components.hydro_tab import (
+        DEFAULT_MAX_DRY_WELL_DEPTH_FT,
+        RULE_DEFAULT_SCALAR_ROWS,
+    )
+    from mar_dss.rules.defaults import get_default
+    from mar_dss.rules.geohydro_rules import DEFAULT_AQUITARD_K_MAX_FT_DAY
+
+    rows: list[tuple[str, str]] = []
+
+    def _add(label: str, value: Any, default: Any) -> None:
+        # Show the value in effect: the user's entry, or the default when blank.
+        used = default if value is None or value == "" else value
+        rows.append((label, _format_input_value(_maybe_float(used))))
+
+    _add(
+        "Aquitard hydraulic conductivity (ft/day)",
+        dash_storage.get_data("aquitard_conductivity_ft_day"),
+        DEFAULT_AQUITARD_K_MAX_FT_DAY,
+    )
+    head = dash_storage.get_data("confined_aquifer_head_ft")
+    rows.append(
+        (
+            "Confined aquifer head (ft)",
+            _format_input_value(_maybe_float(head))
+            if head not in (None, "")
+            else "Not set (about 80% of static pressure in the recharge layer is used)",
+        ),
+    )
+    _add(
+        "Maximum dry well depth (ft)",
+        dash_storage.get_data("max_dry_well_depth_ft"),
+        DEFAULT_MAX_DRY_WELL_DEPTH_FT,
+    )
+    for key, label, _step, _note_text in RULE_DEFAULT_SCALAR_ROWS:
+        rows.append((label, _format_input_value(_maybe_float(get_default(key)))))
+    eda = get_default("excessive_deep_aquifer")
+    for idx, label in (
+        (0, "Confined aquifer — moderate-depth threshold (ft)"),
+        (1, "Confined aquifer — too-deep threshold (ft)"),
+    ):
+        rows.append((label, _format_input_value(_maybe_float(eda[idx]))))
+
+    return {
+        "title": "Hydrogeology — Default Parameters",
+        "intro": "Parameter values used in the feasibility analysis.",
+        "blocks": [_kv(None, rows)],
+    }
+
+
+def _water_quality_section() -> dict:
+    from mar_dss.app.components.environmental_impact_tab import WQ_QUESTIONS, load_wq_answer
+
+    rows = [
+        [q["number"], q["text"], _format_input_value(load_wq_answer(q["storage_key"]))] for q in WQ_QUESTIONS
+    ]
+    return {
+        "title": "Water Quality",
+        "intro": "Answers to the source water suitability questions on the Water Quality tab.",
+        "blocks": [_tbl(None, ["#", "Question", "Answer"], rows)],
+    }
+
+
+def _engineering_section() -> dict:
+    from mar_dss.app.callbacks.cost_callbacks import _sediment_target_from_turbidity
+    from mar_dss.app.components.environmental_impact_tab import (
+        SEDIMENT_REMOVAL_USER_SET_KEY,
+        load_wq_answer,
+        sediment_removal_default_from_turbidity,
+    )
+
+    user_set = bool(dash_storage.get_data(SEDIMENT_REMOVAL_USER_SET_KEY))
+    stored = dash_storage.get_data("sediment_removal_needed")
+    turbidity = load_wq_answer("wq_source_turbidity")
+    if user_set and stored in ("yes", "no"):
+        sediment = stored
+        how = "Selected by the user on the Engineering tab"
+    else:
+        sediment = sediment_removal_default_from_turbidity(turbidity)
+        how = f"Auto default from source water turbidity ({turbidity})"
+    _key, target_label, _turb = _sediment_target_from_turbidity()
+
+    storage = dash_storage.get_data("storage_needed")
+    rows = [
+        ("Is sediment removal (e.g., pond, filter) needed prior to recharge?", _yes_no(sediment)),
+        ("Sediment removal answer source", how),
+        ("Sediment removal target", target_label),
+        ("Is a storage pond needed prior to recharge?", _yes_no(storage or "no")),
+    ]
+    return {
+        "title": "Engineering",
+        "intro": "Sediment removal and storage answers from the Engineering tab.",
+        "blocks": [_kv(None, rows)],
+    }
+
+
+def _cost_settings_section() -> dict:
+    from mar_dss.app.callbacks.cost_calculator import (
+        COST_BASE_YEAR,
+        get_capital_soft_cost_pcts,
+        get_unit_cost_inflation_rate_pct,
+        unit_cost_inflation_factor,
+        unit_cost_inflation_years,
+    )
+
+    rate = get_unit_cost_inflation_rate_pct()
+    rows = [
+        ("Unit Cost Inflation Rate (%/yr)", f"{rate:g}%"),
+        (
+            "Inflation applied",
+            f"{COST_BASE_YEAR} catalog × {unit_cost_inflation_factor():.4f} "
+            f"({unit_cost_inflation_years()} yr at {rate:g}%/yr)",
+        ),
+    ]
+    for name, pct in get_capital_soft_cost_pcts().items():
+        rows.append((f"{name} (% of capital subtotal)", f"{pct:g}%"))
+    blocks = [_kv("Capital Cost Settings", rows)]
+
+    overrides = dash_storage.get_data("capital_cost_unit_overrides")
+    overrides = overrides if isinstance(overrides, dict) else {}
+    edited: list[list[str]] = []
+    if overrides:
+        try:
+            from mar_dss.app.callbacks.cost_callbacks import _catalog_unit_costs
+
+            catalog = _catalog_unit_costs()
+        except Exception:
+            catalog = {}
+        for item, entry in overrides.items():
+            value = entry.get("Unit Cost $") if isinstance(entry, dict) else entry
+            default = catalog.get(item)
+            edited.append(
+                [
+                    str(item),
+                    _usd(default),
+                    _usd(value),
+                ],
+            )
+    if edited:
+        blocks.append(_tbl("User-Edited Unit Costs", ["Item", "Catalog Unit Cost", "Unit Cost Used"], edited))
+    else:
+        blocks.append(_note("No unit costs were edited; all line items use the catalog unit costs."))
+
+    return {
+        "title": "Cost Analysis Settings",
+        "intro": "Settings entered above the Capital Cost Table on the Cost Analysis tab.",
+        "blocks": blocks,
+    }
+
+
+def _safe_section(builder, title: str) -> dict:
+    """Build a section; never let one section stop the whole report."""
+    try:
+        return builder()
+    except Exception as exc:  # pragma: no cover - defensive
+        return {"title": title, "intro": "", "blocks": [_note(f"This section could not be generated: {exc}")]}
+
+
+def _html_section(section: dict) -> str:
+    parts = [f"<h2>{_esc(section['title'])}</h2>"]
+    if section.get("intro"):
+        parts.append(f"<p class='lead'>{_esc(section['intro'])}</p>")
+    for block in section["blocks"]:
+        if block.get("heading"):
+            parts.append(f"<h3>{_esc(block['heading'])}</h3>")
+        if block["kind"] == "kv":
+            parts.append(_html_table(["Parameter", "Value"], [[a, b] for a, b in block["rows"]]))
+        elif block["kind"] == "table":
+            parts.append(_html_table(block["headers"], block["rows"]))
+        else:
+            parts.append(f"<p class='lead'>{_esc(block['text'])}</p>")
+    return "\n".join(parts)
+
+
+def _pdf_section(story: list, section: dict, *, heading_style, subheading_style, body_style, width: float) -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.units import inch
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+    cell_style = body_style.clone("ReportCell", fontSize=8, leading=10, spaceAfter=0)
+    head_style = cell_style.clone("ReportHeadCell", fontName="Helvetica-Bold", textColor=colors.white)
+
+    def _cells(row, style):
+        return [Paragraph(html.escape(str(c)), style) for c in row]
+
+    story.append(_pdf_paragraph(section["title"], heading_style))
+    if section.get("intro"):
+        story.append(_pdf_paragraph(section["intro"], body_style))
+    for block in section["blocks"]:
+        if block.get("heading"):
+            story.append(_pdf_paragraph(block["heading"], subheading_style))
+        if block["kind"] == "note":
+            story.append(_pdf_paragraph(block["text"], body_style))
+            continue
+        if block["kind"] == "kv":
+            headers = ["Parameter", "Value"]
+            rows = [list(r) for r in block["rows"]]
+            col_widths = [width * 0.55, width * 0.45]
+        else:
+            headers = block["headers"]
+            rows = block["rows"]
+            col_widths = [width / max(len(headers), 1)] * len(headers)
+            if headers == ["#", "Question", "Answer"]:
+                col_widths = [width * 0.06, width * 0.72, width * 0.22]
+        table = Table(
+            [_cells(headers, head_style), *[_cells(r, cell_style) for r in rows]],
+            colWidths=col_widths,
+            repeatRows=1,
+        )
+        table.setStyle(TableStyle(_pdf_table_style()))
+        story.append(table)
+        story.append(Spacer(1, 0.1 * inch))
+    story.append(Spacer(1, 0.05 * inch))
+
+
 def _gather_report_data() -> dict[str, Any]:
     """Collect shared report content from dash_storage and DSS results."""
     location = _location_name()
@@ -578,6 +986,14 @@ def _gather_report_data() -> dict[str, Any]:
     stratigraphy_rows = _collect_stratigraphy_table_rows()
     groundwater_rows = _collect_groundwater_table_rows()
 
+    runoff_section = _safe_section(_runoff_calculator_section, "Water Source — Optional Runoff Calculations")
+    input_sections = [
+        _safe_section(_default_parameters_section, "Hydrogeology — Default Parameters"),
+        _safe_section(_water_quality_section, "Water Quality"),
+        _safe_section(_engineering_section, "Engineering"),
+        _safe_section(_cost_settings_section, "Cost Analysis Settings"),
+    ]
+
     return {
         "location": location,
         "generated_at": generated_at,
@@ -590,6 +1006,8 @@ def _gather_report_data() -> dict[str, Any]:
         "hydro_summary_rows": hydro_summary_rows,
         "stratigraphy_rows": stratigraphy_rows,
         "groundwater_rows": groundwater_rows,
+        "runoff_section": runoff_section,
+        "input_sections": input_sections,
     }
 
 
@@ -661,6 +1079,7 @@ def build_prefeasibility_report_html() -> str:
             if data["water_source_flow_rows"]
             else ""
         ),
+        _html_section(data["runoff_section"]),
         "<h2>Hydrogeology</h2>",
         f"<p class='lead'>{_esc(_HYDROGEOLOGY_INTRO)}</p>",
         _html_table(["Parameter", "Value"], [[a, b] for a, b in data["hydro_summary_rows"]]),
@@ -682,6 +1101,7 @@ def build_prefeasibility_report_html() -> str:
         ),
         "<h3>Seasonal Groundwater Elevations</h3>",
         _html_table(["Month", "Elevation (ft)"], data["groundwater_rows"]),
+        *[_html_section(section) for section in data["input_sections"]],
         "<h2>Project Input Summary</h2>",
         f"<p class='lead'>{_esc(_INPUT_SUMMARY_INTRO)}</p>",
         _html_table(["Parameter", "Value"], [[a, b] for a, b in input_rows]),
@@ -825,6 +1245,14 @@ def build_prefeasibility_report_pdf(destination_path: str) -> str:
         story.append(flow_table)
     story.append(Spacer(1, 0.15 * inch))
 
+    section_styles = {
+        "heading_style": heading_style,
+        "subheading_style": subheading_style,
+        "body_style": body_style,
+        "width": doc.width,
+    }
+    _pdf_section(story, data["runoff_section"], **section_styles)
+
     story.append(_pdf_paragraph("Hydrogeology", heading_style))
     story.append(_pdf_paragraph(_HYDROGEOLOGY_INTRO, body_style))
     if data["hydro_summary_rows"]:
@@ -858,6 +1286,9 @@ def build_prefeasibility_report_pdf(destination_path: str) -> str:
     gw_table.setStyle(TableStyle(_pdf_table_style()))
     story.append(gw_table)
     story.append(Spacer(1, 0.15 * inch))
+
+    for section in data["input_sections"]:
+        _pdf_section(story, section, **section_styles)
 
     story.append(_pdf_paragraph("Project Input Summary", heading_style))
     story.append(_pdf_paragraph(_INPUT_SUMMARY_INTRO, body_style))

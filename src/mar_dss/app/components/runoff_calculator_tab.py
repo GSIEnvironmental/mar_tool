@@ -12,6 +12,35 @@ from mar_dss.app.utils.excel_table import INPUT_CELL_BG
 from mar_dss.app.utils.tab_tooltips import tab_nav_id, tab_tooltip
 
 
+# Curve-number choices (also used by the 7.5 report to show the selected labels).
+IMPERVIOUS_SURFACE_OPTIONS = [
+    {"label": "Concrete - Fresh/Uncracked (CN: 99)", "value": "concrete_fresh"},
+    {"label": "Concrete - Weathered/Cracked (CN: 97)", "value": "concrete_weathered"},
+    {"label": "Asphalt - Fresh/Uncracked (CN: 99)", "value": "asphalt_fresh"},
+    {"label": "Asphalt - Weathered/Cracked (CN: 97)", "value": "asphalt_weathered"},
+]
+
+PERVIOUS_COVER_OPTIONS = [
+    {"label": "Open Space - Poor Condition", "value": "open_space_poor"},
+    {"label": "Open Space - Fair Condition", "value": "open_space_fair"},
+    {"label": "Open Space - Good Condition", "value": "open_space_good"},
+    {"label": "Natural Desert Landscaping (pervious areas only)", "value": "natural_desert"},
+    {"label": "Developing Urban Areas - Newly Graded Areas", "value": "developing_urban"},
+]
+
+HYDROLOGIC_SOIL_TYPE_OPTIONS = [
+    {"label": "Hydrologic Soil Type A", "value": "type_a"},
+    {"label": "Hydrologic Soil Type B", "value": "type_b"},
+    {"label": "Hydrologic Soil Type C", "value": "type_c"},
+    {"label": "Hydrologic Soil Type D", "value": "type_d"},
+]
+
+IMPERVIOUS_OUTLET_OPTION_LABELS = {
+    "1A": "1A: All impervious areas outlet directly to the drainage system",
+    "1B": "1B: All/some impervious runoff spreads over pervious areas first",
+}
+
+
 def _runoff_section_header(title, *, help_button=None):
     """Bold blue section header for peak vs. monthly runoff blocks."""
     title_row = (
@@ -388,12 +417,7 @@ def create_controls_card():
 def create_impervious_curve_number_content():
     """Create the impervious curve number selection component."""
     # Curve number data for impervious surfaces
-    curve_number_options = [
-        {"label": "Concrete - Fresh/Uncracked (CN: 99)", "value": "concrete_fresh"},
-        {"label": "Concrete - Weathered/Cracked (CN: 97)", "value": "concrete_weathered"},
-        {"label": "Asphalt - Fresh/Uncracked (CN: 99)", "value": "asphalt_fresh"},
-        {"label": "Asphalt - Weathered/Cracked (CN: 97)", "value": "asphalt_weathered"},
-    ]
+    curve_number_options = IMPERVIOUS_SURFACE_OPTIONS
 
     return dbc.Card(
         [
@@ -422,21 +446,10 @@ def create_impervious_curve_number_content():
 def create_cover_soil_curve_number_content():
     """Create the cover description and soil type curve number selection component."""
     # Cover Description options (rows)
-    cover_description_options = [
-        {"label": "Open Space - Poor Condition", "value": "open_space_poor"},
-        {"label": "Open Space - Fair Condition", "value": "open_space_fair"},
-        {"label": "Open Space - Good Condition", "value": "open_space_good"},
-        {"label": "Natural Desert Landscaping (pervious areas only)", "value": "natural_desert"},
-        {"label": "Developing Urban Areas - Newly Graded Areas", "value": "developing_urban"},
-    ]
+    cover_description_options = PERVIOUS_COVER_OPTIONS
 
     # Hydrologic Soil Type options (columns)
-    soil_type_options = [
-        {"label": "Hydrologic Soil Type A", "value": "type_a"},
-        {"label": "Hydrologic Soil Type B", "value": "type_b"},
-        {"label": "Hydrologic Soil Type C", "value": "type_c"},
-        {"label": "Hydrologic Soil Type D", "value": "type_d"},
-    ]
+    soil_type_options = HYDROLOGIC_SOIL_TYPE_OPTIONS
 
     return dbc.Card(
         [
